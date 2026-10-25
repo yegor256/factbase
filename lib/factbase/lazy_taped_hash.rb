@@ -112,13 +112,18 @@ class Factbase::LazyTaped
     end
 
     def method_missing(method, *, &)
-      completed = false
-      mutating = method.to_s.end_with?('=', '!') || MUTATING_METHODS.include?(method)
-      ensure_copied_map if mutating
-      before = @copied_map.transform_values { |value| value.is_a?(Array) ? value.dup : value } if mutating
-      current_map.__send__(method, *, &).tap { completed = true }
-    ensure
-      @added.append(@copied_map.object_id) if mutating && @copied_map && (completed || !@copied_map.eql?(before))
+<<<<<<< HEAD
+      unless method.to_s.end_with?('=', '!') || MUTATING_METHODS.include?(method)
+        return current_map.__send__(method, *, &)
+      end
+      ensure_copied_map
+      before = @copied_map.transform_values { |value| detached(value) }
+      begin
+        @copied_map.__send__(method, *, &)
+      ensure
+        @added.append(@copied_map.object_id) unless @copied_map.eql?(before)
+      end
+>>>>>>> 883e2e50 (#1771: journal a hash mutation only when the map changes)
     end
 
     def respond_to_missing?(method, include_private = false)
