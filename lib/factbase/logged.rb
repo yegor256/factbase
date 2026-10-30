@@ -202,7 +202,11 @@ class Factbase::Logged
       if r.nil?
         @tube.say(mono, "Nothing found by #{q} #{tail}")
       else
-        @tube.say(mono, "Found #{r.to_s.ellipsized(Factbase::Logged::Fact::MAX_LENGTH)} (#{r.class}) by #{q} #{tail}")
+        @tube.say(
+          mono,
+          "Found #{r.to_s.encode(Encoding::UTF_8, invalid: :replace, undef: :replace)
+            .ellipsized(Factbase::Logged::Fact::MAX_LENGTH)} (#{r.class}) by #{q} #{tail}"
+        )
       end
       r
     end
