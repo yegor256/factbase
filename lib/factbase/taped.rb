@@ -139,8 +139,8 @@ class Factbase::Taped
       self
     end
 
-    def [](key)
-      value(@origin[key])
+    def [](*)
+      value(@origin[*])
     end
 
     def to_a
