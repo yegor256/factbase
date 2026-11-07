@@ -65,24 +65,34 @@ class Factbase::IndexedFactbase
       @origin.txn do |fbt|
         yield(Factbase::IndexedFactbase.new(fbt, inner_idx, @fresh))
       end
+    inner_idx.finish!
     @idx.clear if result.deleted.positive? || result.added.positive?
     @fresh.clear
     result
   end
 
-  # An index of a transaction, which clears the outer index too, so that
-  # a fact inserted in the transaction and written to after the commit
-  # does not leave the outer index stale.
+  # An index of a transaction. It starts as a copy of the outer index, so a
+  # read-only transaction answers from entries built outside it. While the
+  # transaction is running, clearing it leaves the outer index alone: a commit
+  # clears that index itself, and a rollback leaves it valid. Once the
+  # transaction is over, a clear reaches the outer index too, so that a fact
+  # changed after the commit does not leave it stale.
   #
   # This is an internal class, it is not supposed to be instantiated directly.
   class Linked < Hash
     def initialize(outer)
       super()
       @outer = outer
+      @finished = false
+      update(outer)
+    end
+
+    def finish!
+      @finished = true
     end
 
     def clear
-      @outer.clear
+      @outer.clear if @finished
       super
     end
   end

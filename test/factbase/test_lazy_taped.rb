@@ -414,4 +414,9 @@ class TestLazyTaped < Factbase::Test
     assert_equal([1], fb.query('(exists late)').each.map(&:id), 'a write after the rollback is lost')
     assert_empty(fb.query('(exists seen)').each.to_a, 'a write inside the rolled back txn is kept')
   end
+
+  def test_index_key_is_the_decorated_array
+    origin = [{ 'a' => [1] }]
+    assert_equal(origin.object_id, Factbase::LazyTaped.new(origin).index_key)
+  end
 end
