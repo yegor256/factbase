@@ -13,6 +13,20 @@ require_relative '../../test__helper'
 # Copyright:: Copyright (c) 2024-2026 Yegor Bugayenko
 # License:: MIT
 class TestEnv < Factbase::Test
+  def setup
+    super
+    @foo = ENV.fetch('FOO', nil)
+  end
+
+  def teardown
+    if @foo.nil?
+      ENV.delete('FOO')
+    else
+      ENV.store('FOO', @foo)
+    end
+    super
+  end
+
   def test_env
     ENV.store('FOO', 'bar')
     assert_equal('bar', Factbase::Env.new(['FOO', '']).evaluate(fact, [], Factbase.new))
@@ -108,5 +122,11 @@ class TestEnv < Factbase::Test
     assert_equal(1, fb.query('(eq (env \'FOO\' port) "80")').each.to_a.size)
   ensure
     ENV.delete('FOO')
+  end
+
+  def test_keeps_callers_value
+    ENV.store('FOO', 'caller')
+    TestEnv.new(:test_env).run
+    assert_equal('caller', ENV.fetch('FOO', nil))
   end
 end
