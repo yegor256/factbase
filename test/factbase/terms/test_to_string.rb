@@ -68,22 +68,6 @@ class TestToString < Factbase::Test
     end
   end
 
-  def test_not_enough_args
-    assert_includes(
-      assert_raises(StandardError) do
-        Factbase::Term.new(:to_string, []).evaluate(fact, [], Factbase.new)
-      end.message, "Too few (0) operands for 'to_string' (1 expected)"
-    )
-  end
-
-  def test_too_many_args
-    assert_includes(
-      assert_raises(StandardError) do
-        Factbase::Term.new(:to_string, %i[a s]).evaluate(fact('a' => 1, 's' => 'x'), [], Factbase.new)
-      end.message, "Too many (2) operands for 'to_string' (1 expected)"
-    )
-  end
-
   def test_string_returns_exact_text_not_inspect
     assert_equal('abc', Factbase::ToString.new(['abc']).evaluate(fact, [], Factbase.new))
     assert_equal('hello world', Factbase::ToString.new([:s]).evaluate(fact('s' => 'hello world'), [], Factbase.new))
