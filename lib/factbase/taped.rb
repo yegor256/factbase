@@ -140,7 +140,8 @@ class Factbase::Taped
     end
 
     def [](*)
-      value(@origin[*])
+      item = @origin[*]
+      item.is_a?(Array) ? item.map { |i| value(i) } : value(item)
     end
 
     def to_a
@@ -165,6 +166,9 @@ class Factbase::Taped
 
     private
 
+    # A value of the array, frozen when it is a string.
+    # @param [Object] item The value as it is stored
+    # @return [Object] The value to give to a caller
     def value(item)
       item.is_a?(String) ? -item : item
     end
