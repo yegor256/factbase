@@ -74,6 +74,50 @@ class TestMatches < Factbase::Test
     refute(t.evaluate(fact('foo' => "OK\nFAILED"), [], Factbase.new))
   end
 
+  def test_anchors_dollar_after_closed_character_class
+    t = Factbase::Matches.new([:foo, '^[a]$'])
+    assert(t.evaluate(fact('foo' => 'a'), [], Factbase.new))
+    refute(t.evaluate(fact('foo' => "a\nzzz"), [], Factbase.new))
+    refute(t.evaluate(fact('foo' => "zzz\na"), [], Factbase.new))
+    refute(t.evaluate(fact('foo' => "x\n[a]\ny"), [], Factbase.new))
+    refute(t.evaluate(fact('foo' => "x\na\ny"), [], Factbase.new))
+  end
+
+  def test_anchors_dollar_at_end_after_character_class
+    t = Factbase::Matches.new([:foo, '[a]$'])
+    assert(t.evaluate(fact('foo' => 'a'), [], Factbase.new))
+    assert(t.evaluate(fact('foo' => "zzz\na"), [], Factbase.new))
+    assert(t.evaluate(fact('foo' => "x\ny\na"), [], Factbase.new))
+    refute(t.evaluate(fact('foo' => "a\nzzz"), [], Factbase.new))
+    refute(t.evaluate(fact('foo' => "x\n[a]\ny"), [], Factbase.new))
+    refute(t.evaluate(fact('foo' => "x\na\ny"), [], Factbase.new))
+    refute(t.evaluate(fact('foo' => "zzz\na\n"), [], Factbase.new))
+  end
+
+  def test_anchors_dollar_after_character_class_with_range_or_quantifier
+    t = Factbase::Matches.new([:foo, '^[a-z]+$'])
+    assert(t.evaluate(fact('foo' => 'hello'), [], Factbase.new))
+    refute(t.evaluate(fact('foo' => "hello\nworld"), [], Factbase.new))
+    refute(t.evaluate(fact('foo' => "world\nhello"), [], Factbase.new))
+    refute(t.evaluate(fact('foo' => "prefix\n[a]\nsuffix"), [], Factbase.new))
+  end
+
+  def test_anchors_dollar_after_negated_character_class
+    t = Factbase::Matches.new([:foo, '^[^0-9]+$'])
+    assert(t.evaluate(fact('foo' => 'abc'), [], Factbase.new))
+    refute(t.evaluate(fact('foo' => "abc\n123"), [], Factbase.new))
+    refute(t.evaluate(fact('foo' => "123\nabc"), [], Factbase.new))
+    refute(t.evaluate(fact('foo' => "first\n[0]\nlast"), [], Factbase.new))
+  end
+
+  def test_anchors_dollar_after_multiple_character_classes
+    t = Factbase::Matches.new([:foo, '^[a-z][0-9]$'])
+    assert(t.evaluate(fact('foo' => 'a1'), [], Factbase.new))
+    refute(t.evaluate(fact('foo' => "a1\nzzz"), [], Factbase.new))
+    refute(t.evaluate(fact('foo' => "zzz\na1"), [], Factbase.new))
+    refute(t.evaluate(fact('foo' => "x\n[a][0]\ny"), [], Factbase.new))
+  end
+
   def test_keeps_anchor_characters_inside_class_and_escape
     t = Factbase::Matches.new([:foo, '^[^$]\\$$'])
     assert(t.evaluate(fact('foo' => 'a$'), [], Factbase.new))
@@ -156,5 +200,21 @@ class TestMatches < Factbase::Test
         t.evaluate(fact('foo' => 'hello'), [], Factbase.new)
       end.message, "Invalid regexp '[a-'"
     )
+  end
+
+  def test_anchors_the_whole_value_after_a_bracket_in_a_group_name
+    ['(?<a[b>^OK$)', "(?'a[b'^OK$)"].each do |pattern|
+      refute(Factbase::Matches.new([:foo, pattern]).evaluate(fact('foo' => "FAIL\nOK"), [], Factbase.new), pattern)
+    end
+  end
+
+  def test_matches_the_value_itself_after_a_bracket_in_a_group_name
+    ['(?<a[b>^OK$)', "(?'a[b'^OK$)"].each do |pattern|
+      assert(Factbase::Matches.new([:foo, pattern]).evaluate(fact('foo' => 'OK'), [], Factbase.new), "#{pattern} on OK")
+    end
+  end
+
+  def test_anchors_the_whole_value_after_a_negative_lookbehind
+    refute(Factbase::Matches.new([:foo, '(?<!x)OK$']).evaluate(fact('foo' => "OK\nFAIL"), [], Factbase.new))
   end
 end

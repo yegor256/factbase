@@ -21,7 +21,7 @@ class Factbase::Defn < Factbase::TermBase
 
   # Evaluate term on a fact.
   # @param [Factbase::Fact] _fact The fact
-  # @param [Array<Factbase::Fact>] _maps All maps available
+  # @param [Array<Hash>] _maps All maps available
   # @param [Factbase] fb Factbase to use for sub-queries
   # @return [Object] Term definition result
   def evaluate(_fact, _maps, fb)
@@ -34,7 +34,7 @@ class Factbase::Defn < Factbase::TermBase
     end
     raise(ArgumentError, "Term '#{fn}' is already defined") if Factbase::Term.private_method_defined?(fn)
     raise(ArgumentError, "Term '#{fn}' is already defined") if Factbase::Term::TERMS.key?(fn)
-    raise(ArgumentError, "The '#{fn}' is a bad name for a term") unless fn.match?(/^[a-z_]+$/)
+    raise(ArgumentError, "The '#{fn}' is a bad name for a term") unless fn.match?(/\A[a-z_]+\z/)
     begin
       # rubocop:disable Security/Eval
       eval(

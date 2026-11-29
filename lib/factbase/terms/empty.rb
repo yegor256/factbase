@@ -17,11 +17,12 @@ class Factbase::Empty < Factbase::TermBase
 
   # Evaluate term on a fact.
   # @param [Factbase::Fact] fact The fact
-  # @param [Array<Factbase::Fact>] maps All maps available
+  # @param [Array<Hash>] maps All maps available
   # @param [Factbase] fb Factbase to use for sub-queries
   # @return [Boolean] The result of the emptiness check
   def evaluate(fact, maps, fb)
     assert_args(1)
+    the_fact(fact)
     term = @operands[0]
     unless term.is_a?(Factbase::Term) || term.is_a?(Factbase::TermBase)
       raise(ArgumentError, "A term is expected, but '#{term}' provided")

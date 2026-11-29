@@ -17,11 +17,12 @@ class Factbase::Join < Factbase::TermBase
 
   # Evaluate term on a fact.
   # @param [Factbase::Fact] fact The fact
-  # @param [Array<Factbase::Fact>] maps All maps available
+  # @param [Array<Hash>] maps All maps available
   # @param [Factbase] fb Factbase to use for sub-queries
   # @return [Boolean] True if succeeded
   def evaluate(fact, maps, fb)
     assert_args(2)
+    the_fact(fact)
     jumps = @operands[0]
     raise(ArgumentError, "A string is expected as first argument of 'join'") unless jumps.is_a?(String)
     jumps =
@@ -31,6 +32,7 @@ class Factbase::Join < Factbase::TermBase
           pieces = j.split('<=', -1).map(&:strip)
           raise(ArgumentError, "A join mapping can contain at most one '<=': '#{j}'") if pieces.size > 2
           raise(ArgumentError, "A join mapping can't have an empty side: '#{j}'") if pieces.any?(&:empty?)
+          raise(ArgumentError, "A join mapping can't use a '$' name: '#{j}'") if pieces.any? { |p| p.start_with?('$') }
           pieces
         end
         .map! { |j| j.size == 1 ? [j[0], j[0]] : j }

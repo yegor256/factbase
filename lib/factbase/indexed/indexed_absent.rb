@@ -3,6 +3,8 @@
 # SPDX-FileCopyrightText: Copyright (c) 2024-2026 Yegor Bugayenko
 # SPDX-License-Identifier: MIT
 
+require_relative '../../factbase'
+
 # Indexed term 'absent'.
 class Factbase::IndexedAbsent
   def initialize(term, idx)
@@ -28,7 +30,8 @@ class Factbase::IndexedAbsent
     end
     return unless entry[:count] < facts.size
     facts[entry[:count]..].each do |f|
-      entry[:facts] << f if f[prop].nil?
+      v = f[prop]
+      entry[:facts] << f if v.nil? || (v.is_a?(Array) && v.empty?)
     end
     entry[:count] = facts.size
   end

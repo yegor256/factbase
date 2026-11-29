@@ -23,6 +23,41 @@ require_relative '../../lib/factbase/tallied'
 # Copyright:: Copyright (c) 2024-2026 Yegor Bugayenko
 # License:: MIT
 class TestQuery < Factbase::Test
+  def test_deletes_selected_facts_with_computed_properties
+    [
+      ['(head 1 (and (always) (as y (plus x 10))))', [2]],
+      ['(sorted y (and (always) (as y (plus x 10))))', []],
+      ['(head 1 (sorted y (and (always) (as y (minus 10 x)))))', [1]]
+    ].each do |term, remaining|
+      with_factbases do |badge, fb|
+        fb.query('(always)').delete!
+        (1..2).each { |x| fb.insert.x = x }
+        assert_equal(2 - remaining.size, fb.query(term).delete!, "#{badge}: #{term}")
+        assert_equal(remaining, fb.query('(always)').map(&:x), "#{badge}: #{term}")
+        fb.query('(always)').each { |fact| assert_nil(fact['y']) }
+      end
+    end
+  end
+
+  def test_deletes_the_selected_identity_among_equal_maps
+    first = { 'x' => [1] }
+    maps = [first, { 'x' => [1] }]
+    assert_equal(1, Factbase.new(maps).query('(head 1 (inverted (and (always) (as y (plus x 10)))))').delete!)
+    assert_equal(1, maps.size)
+    assert_same(first, maps.first)
+  end
+
+  def test_deletes_computed_selections_inside_transactions
+    with_factbases do |badge, fb|
+      fb.query('(always)').delete!
+      (1..2).each { |x| fb.insert.x = x }
+      fb.txn do |tx|
+        assert_equal(1, tx.query('(head 1 (and (always) (as y (plus x 10))))').delete!, badge)
+      end
+      assert_equal([2], fb.query('(always)').map(&:x), badge)
+    end
+  end
+
   def test_stories
     with_factbases do |badge, fb|
       Dir[File.join(__dir__, '../../fixtures/stories/**/*.yml')].each do |fixture|
@@ -426,12 +461,18 @@ class TestQuery < Factbase::Test
   end
 
   def test_error_names_the_term_not_the_object
+    q = Factbase.new.query('(eq what "issue")')
+    q.instance_variable_get(:@term).define_singleton_method(:evaluate) { |*| Object.new }
+    assert_equal(
+      "Incorrect type Object returned by (eq what 'issue')",
+      assert_raises(StandardError) { q.one }.message
+    )
+  end
+
+  def test_one_accepts_boolean_terms
     fb = Factbase.new
     fb.insert.what = 'issue'
-    assert_equal(
-      "Incorrect type FalseClass returned by (eq what 'issue')",
-      assert_raises(StandardError) { fb.query('(eq what "issue")').one }.message
-    )
+    refute(fb.query('(eq what "issue")').one)
   end
 
   def test_deletes_the_fact_it_selects_when_another_differs_only_by_float
@@ -441,6 +482,78 @@ class TestQuery < Factbase::Test
     assert_equal([Float], fb.query('(head 1 (inverted (always)))').each.map { |f| f.x.class })
     assert_equal(1, fb.query('(head 1 (inverted (always)))').delete!)
     assert_equal([Integer], fb.query('(always)').each.map { |f| f.x.class }, 'the fact with 1 was deleted instead')
+  end
+
+  def test_each_refuses_integer_term
+    fb = Factbase.new
+    fb.insert.x = 42
+    assert_match(
+      /\AUnexpected evaluation result of type Integer, must be Boolean at \(plus x 1\)\z/,
+      assert_raises(ArgumentError) { fb.query('(plus x 1)').each.to_a }.message
+    )
+  end
+
+  def test_each_refuses_concat_term
+    fb = Factbase.new
+    fb.insert.x = 'hello'
+    assert_match(
+      /\AUnexpected evaluation result of type String, must be Boolean at \(concat x\)\z/,
+      assert_raises(ArgumentError) { fb.query('(concat x)').each.to_a }.message
+    )
+  end
+
+  def test_each_refuses_to_string_term
+    fb = Factbase.new
+    fb.insert.x = 'world'
+    assert_match(
+      /\AUnexpected evaluation result of type String, must be Boolean at \(to_string x\)\z/,
+      assert_raises(ArgumentError) { fb.query('(to_string x)').each.to_a }.message
+    )
+  end
+
+  def test_each_refuses_float_term
+    fb = Factbase.new
+    fb.insert.x = 3.14
+    assert_match(
+      /\AUnexpected evaluation result of type Float, must be Boolean at \(to_float x\)\z/,
+      assert_raises(ArgumentError) { fb.query('(to_float x)').each.to_a }.message
+    )
+  end
+
+  def test_each_refuses_array_term
+    fb = Factbase.new
+    fb.insert.x = 42
+    assert_match(
+      /\AUnexpected evaluation result of type Array, must be Boolean at \(first x\)\z/,
+      assert_raises(ArgumentError) { fb.query('(first x)').each.to_a }.message
+    )
+  end
+
+  def test_each_refuses_nil_term
+    fb = Factbase.new
+    fb.insert.x = 42
+    assert_match(
+      /\AUnexpected evaluation result of type NilClass, must be Boolean at \(prev x\)\z/,
+      assert_raises(ArgumentError) { fb.query('(prev x)').each.to_a }.message
+    )
+  end
+
+  def test_each_refuses_nil_for_missing_property
+    fb = Factbase.new
+    fb.insert.x = 42
+    assert_match(
+      /\AUnexpected evaluation result of type NilClass, must be Boolean at \(first missing\)\z/,
+      assert_raises(ArgumentError) { fb.query('(first missing)').each.to_a }.message
+    )
+  end
+
+  def test_each_with_block_refuses_non_boolean_term
+    fb = Factbase.new
+    fb.insert.x = 42
+    assert_match(
+      /\AUnexpected evaluation result of type Integer, must be Boolean at \(plus x 1\)\z/,
+      assert_raises(ArgumentError) { fb.query('(plus x 1)').each { |f| f } }.message
+    )
   end
 
   private
