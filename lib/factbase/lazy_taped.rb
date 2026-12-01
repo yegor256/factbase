@@ -112,7 +112,9 @@ class Factbase::LazyTaped
   end
 
   def repack(other)
-    Factbase::Taped.new(other, inserted: @inserted, deleted: @deleted, added: @added) { |map| _tape(map) }
+    Factbase::Taped.new(other.dup, inserted: @inserted, deleted: @deleted, added: @added) do |map, mutable|
+      mutable ? get_copied_map(map) : _tape(map)
+    end
   end
 
   def &(other)
