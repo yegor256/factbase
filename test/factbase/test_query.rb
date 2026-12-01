@@ -50,14 +50,13 @@ class TestQuery < Factbase::Test
   def test_consumes_predicted_candidates_in_order_when_they_match_the_same_fact
     [false, true].each do |specific_first|
       first = { 'x' => [1] }
-      maps = [first, { 'x' => [1] }]
       specific = first.dup
       specific.instance_variable_set(:@factbase_source_map, first)
       choices = [first.dup, specific]
       choices.reverse! if specific_first
       term = Factbase::Syntax.new('(always)').to_term
       term.define_singleton_method(:predict) { |*, **| choices }
-      assert_equal(specific_first ? 2 : 1, Factbase::Query.new(maps, term, Factbase.new).delete!)
+      assert_equal(specific_first ? 2 : 1, Factbase::Query.new([first, { 'x' => [1] }], term, Factbase.new).delete!)
     end
   end
 
