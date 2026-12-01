@@ -56,9 +56,8 @@ class TestQuery < Factbase::Test
       choices = [first.dup, specific]
       choices.reverse! if specific_first
       term = Factbase::Syntax.new('(always)').to_term
-      term.stub(:predict, choices) do
-        assert_equal(specific_first ? 2 : 1, Factbase::Query.new(maps, term, Factbase.new).delete!)
-      end
+      term.define_singleton_method(:predict) { |*, **| choices }
+      assert_equal(specific_first ? 2 : 1, Factbase::Query.new(maps, term, Factbase.new).delete!)
     end
   end
 
