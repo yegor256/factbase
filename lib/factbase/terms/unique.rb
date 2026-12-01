@@ -31,34 +31,42 @@ class Factbase::Unique < Factbase::TermBase
     vv = (0..(@operands.size - 1)).map { |i| _values(i, fact, maps, fb) }
     return false if vv.any?(nil)
     return false if vv.any?(&:empty?)
-    updates = additions(@seen, vv.map { |values| values.map { |value| _key(value) } }, 0)
-    @seen.merge!(updates)
-    !updates.empty?
+    remember(@seen, vv.map { |values| values.to_set { |value| _key(value) } }, 0)
   end
 
   private
 
-  # Return only the branches this product extends. Prefixes with the same
-  # suffix share a subtree; compute its replacement once and leave it intact
-  # for prefixes that are outside the current product.
-  def additions(node, axes, level)
-    changes = {}
+  # Prefixes with the same suffix share a subtree. When the product visits
+  # several such prefixes, update that subtree once and share its result.
+  def remember(node, axes, level)
+    keys = axes.fetch(level)
+    return leaves(node, keys) if level == axes.size - 1
     replacements = {}.compare_by_identity
-    axes.fetch(level).each do |value|
-      child = node[value]
-      if level == axes.size - 1
-        changes[value] = true unless child
+    keys.count do |key|
+      child = node[key]
+      if replacements.key?(child)
+        node[key] = replacements.fetch(child).freeze
+        false
       else
-        replacement =
-          replacements.fetch(child) do
-            branch = child || {}
-            extra = additions(branch, axes, level + 1)
-            replacements[child] = extra.empty? ? child : branch.merge(extra)
-          end
-        changes[value] = replacement unless replacement.equal?(child)
+        branch = writable(child)
+        changed = remember(branch, axes, level + 1)
+        node[key] = replacements[child] = changed ? branch : child
+        changed
       end
-    end
-    changes
+    end.positive?
+  end
+
+  # Keep uniquely owned nodes mutable for scalar insertions. Copying a
+  # shared node introduces another reference to each of its existing children.
+  def writable(child)
+    return {} unless child
+    return child unless child.frozen?
+    child.each_value(&:freeze)
+    child.dup
+  end
+
+  def leaves(node, keys)
+    keys.count { |key| !node.key?(key) && (node[key] = true) }.positive?
   end
 
   # The form a value is remembered in.
