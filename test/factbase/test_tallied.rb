@@ -141,6 +141,64 @@ class TestTallied < Factbase::Test
     assert_equal(3, fb.churn.inserted, 'Imported facts must be counted as inserted')
   end
 
+  def test_decodes_a_tallied_plain_import_once
+    source = Factbase.new
+    3.times { |i| source.insert.x = i }
+    bytes = source.export
+    fb = Factbase::Tallied.new(Factbase.new, Factbase::Churn.new(0, 0, 7))
+    loads = 0
+    trace = TracePoint.new(:call, :c_call) { |e| loads += 1 if e.self.equal?(Marshal) && e.method_id == :load }
+    assert_equal(7, trace.enable(target_thread: Thread.current) { fb.import(bytes) })
+    assert_equal(1, loads)
+    assert_equal(3, fb.churn.inserted)
+    assert_equal([0, 1, 2], fb.query('(exists x)').each.map(&:x))
+  end
+
+  def test_counts_only_its_own_import_during_an_interleaved_insert
+    maps = []
+    origin = Factbase.new(maps)
+    writer = Factbase::Tallied.new(origin)
+    importer = Factbase::Tallied.new(origin)
+    maps.define_singleton_method(:concat) do |batch|
+      Thread.new { writer.insert.x = 'other' }.value
+      super(batch)
+    end
+    source = Factbase.new
+    2.times { |i| source.insert.x = i }
+    importer.import(source.export)
+    assert_equal(3, origin.size)
+    assert_equal(2, importer.churn.inserted)
+    assert_equal(1, writer.churn.inserted)
+  end
+
+  def test_validates_before_an_import_that_does_not_forward_the_count
+    calls = []
+    origin = Factbase.new
+    origin.define_singleton_method(:import) do |bytes|
+      calls << bytes
+      super(bytes, &nil)
+    end
+    fb = Factbase::Tallied.new(origin)
+    assert_raises(StandardError) { fb.import(Marshal.dump('invalid')) }
+    assert_empty(calls)
+    source = Factbase.new
+    source.insert.x = 1
+    bytes = source.export
+    fb.import(bytes)
+    assert_equal([bytes], calls)
+    assert_equal(1, fb.size)
+    assert_equal(1, fb.churn.inserted)
+  end
+
+  def test_keeps_the_counter_when_the_import_cannot_append
+    fb = Factbase::Tallied.new(Factbase.new([{}].freeze), Factbase::Churn.new(2, 3, 4))
+    source = Factbase.new
+    source.insert.x = 1
+    assert_raises(FrozenError) { fb.import(source.export) }
+    assert_equal(1, fb.size)
+    assert_equal('2i/3d/4a', fb.churn.to_s)
+  end
+
   def test_counts_churn_in_one_with_default_context
     n = :_churn_in_one_default
     Factbase::Term.new(:defn, [n, 'fb.insert.value = 2; fb.size']).evaluate(nil, [], Factbase.new)
