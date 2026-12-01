@@ -12,11 +12,11 @@ class Factbase::Unique < Factbase::TermBase
   def initialize(operands)
     super()
     @operands = operands
-    @seen = Set.new
+    @seen = {}
   end
 
   # Forget the tuples seen while earlier facts were evaluated.
-  # @return [Set] The tuples left, none of them
+  # @return [Hash] The prefixes left, none of them
   def forget
     @seen.clear
   end
@@ -30,11 +30,47 @@ class Factbase::Unique < Factbase::TermBase
     raise(ArgumentError, "Too few operands for 'unique' (at least 1 expected)") if @operands.empty?
     vv = (0..(@operands.size - 1)).map { |i| _values(i, fact, maps, fb) }
     return false if vv.any?(nil)
-    tuples = Enumerator.product(*vv).to_a
-    tuples.filter_map { |t| @seen.add?(t.map { |v| _key(v) }) }.any?
+    return false if vv.any?(&:empty?)
+    remember(@seen, vv.map { |values| values.to_set { |value| _key(value) } }, 0)
   end
 
   private
+
+  # Prefixes with the same suffix share a subtree. When the product visits
+  # several such prefixes, update that subtree once and share its result.
+  def remember(node, axes, level)
+    keys = axes.fetch(level)
+    return leaves(node, keys) if level == axes.size - 1
+    replacements = {}.compare_by_identity
+    keys.reduce(false) do |fresh, key|
+      child = node[key]
+      if replacements.key?(child)
+        node[key] = replacements.fetch(child).freeze
+        fresh
+      else
+        branch = writable(child)
+        changed = remember(branch, axes, level + 1)
+        node[key] = replacements[child] = changed ? branch : child
+        changed || fresh
+      end
+    end
+  end
+
+  # Keep uniquely owned nodes mutable for scalar insertions. Copying a
+  # shared node introduces another reference to each of its existing children.
+  def writable(child)
+    return {} unless child
+    return child unless child.frozen?
+    child.each_value(&:freeze)
+    child.dup
+  end
+
+  def leaves(node, keys)
+    keys.reduce(false) do |fresh, key|
+      next fresh if node.key?(key)
+      node[key] = true
+    end
+  end
 
   # The form a value is remembered in.
   #
