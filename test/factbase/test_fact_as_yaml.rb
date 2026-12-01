@@ -24,6 +24,10 @@ class TestFactAsYaml < Factbase::Test
     refute_equal(yaml['when'][0], yaml['when'][1])
   end
 
+  def test_reads_an_empty_fact_as_an_empty_mapping
+    assert_equal({}, YAML.safe_load(Factbase::FactAsYaml.new(Factbase.new.insert).to_s))
+  end
+
   def test_prints_exactly
     f = Factbase.new.insert
     f._id = 1
