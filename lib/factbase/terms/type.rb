@@ -23,7 +23,7 @@ class Factbase::Type < Factbase::TermBase
   # @return [String] Type of the operand
   def evaluate(fact, maps, fb)
     assert_args(1)
-    v = _operand(0, fact, maps, fb)
+    v = _values(0, fact, maps, fb)
     return 'nil' if v.nil?
     v = v[0] if v.respond_to?(:each) && v.size == 1
     return 'Boolean' if v.is_a?(TrueClass) || v.is_a?(FalseClass)
