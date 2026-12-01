@@ -20,6 +20,9 @@ class Factbase::IndexedFactbase
   decoor(:origin)
   include Factbase::Enumerated
 
+  SCOPES = ObjectSpace::WeakMap.new
+  private_constant :SCOPES
+
   # Constructor.
   # @param [Factbase] origin Original factbase to decorate
   # @param [Hash] idx Index to use
@@ -30,7 +33,7 @@ class Factbase::IndexedFactbase
     raise(ArgumentError, 'Wrong type of index') unless idx.is_a?(Hash)
     @idx = idx
     @fresh = fresh
-    @scopes = ObjectSpace::WeakMap.new
+    @scopes = SCOPES[idx] ||= ObjectSpace::WeakMap.new
   end
 
   # Insert a new fact and return it.
