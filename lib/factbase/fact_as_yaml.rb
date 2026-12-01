@@ -30,6 +30,7 @@ class Factbase::FactAsYaml
   # @return [String] The fact in YAML format
   def to_s
     props = @fact.all_properties
+    return '{}' if props.empty?
     hash = {}
     props.each do |p|
       v = @fact[p]
