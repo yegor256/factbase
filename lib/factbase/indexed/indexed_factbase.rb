@@ -17,6 +17,9 @@ require_relative 'indexed_term'
 # Copyright:: Copyright (c) 2024-2026 Yegor Bugayenko
 # License:: MIT
 class Factbase::IndexedFactbase
+  PLAIN_EXPORT = [Marshal::MAJOR_VERSION, Marshal::MINOR_VERSION, '['.ord].pack('CCC').freeze
+  private_constant :PLAIN_EXPORT
+
   decoor(:origin)
   include Factbase::Enumerated
 
@@ -118,10 +121,10 @@ class Factbase::IndexedFactbase
   def import(bytes)
     raise(StandardError, 'The input is nil, cannot load a factbase') if bytes.nil?
     raise(StandardError, 'Empty input, cannot load a factbase') if bytes.empty?
-    data = Marshal.load(bytes)
-    if data.is_a?(Hash) && data.key?(:maps)
-      @origin.import(data[:maps])
-      @idx.merge!(data[:idx]) if data[:idx].is_a?(Hash)
+    envelope = Marshal.load(bytes) unless bytes.start_with?(PLAIN_EXPORT)
+    if envelope.is_a?(Hash) && envelope.key?(:maps)
+      @origin.import(envelope[:maps])
+      @idx.merge!(envelope[:idx]) if envelope[:idx].is_a?(Hash)
     else
       @origin.import(bytes)
       @idx.clear
