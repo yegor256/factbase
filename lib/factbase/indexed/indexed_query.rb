@@ -53,7 +53,7 @@ class Factbase::IndexedQuery
     n = 0
     found =
       begin
-        @origin.each(fb, params).to_a
+        nesting { @origin.each(fb, params).to_a }
       ensure
         @fresh.clear
       end
@@ -70,7 +70,7 @@ class Factbase::IndexedQuery
   # @return [String|Integer|Float|Time|Array|NilClass] The value evaluated
   def one(fb = @fb, params = {})
     @scope&.refresh
-    @origin.one(fb, params).tap { @fresh.clear }
+    nesting { @origin.one(fb, params) }.tap { @fresh.clear }
   end
 
   # Delete all facts that match the query.
@@ -84,7 +84,7 @@ class Factbase::IndexedQuery
   def delete!(fb = @fb)
     cleared = false
     @scope&.refresh
-    @origin.delete!(fb).tap do |count|
+    nesting { @origin.delete!(fb) }.tap do |count|
       @idx.clear if count.positive?
       cleared = true
     end
@@ -116,5 +116,12 @@ class Factbase::IndexedQuery
       @before && @before.size <= @maps.size &&
         @before.each_index.all? { |i| @before[i].equal?(@maps[i]) }
     end
+  end
+
+  private
+
+  def nesting(&)
+    return yield unless @fb.respond_to?(:nest)
+    @fb.nest(@origin, &)
   end
 end
