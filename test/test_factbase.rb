@@ -78,7 +78,7 @@ class TestFactbase < Factbase::Test
 
   def test_query_many_times
     total = 5
-    fb = Factbase::Fuzz.make(total)
+    fb = Factbase::Fuzz.new.make(total)
     total.times do
       assert_equal(total, fb.query('(always)').each.to_a.size)
     end

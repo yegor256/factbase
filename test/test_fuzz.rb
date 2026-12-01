@@ -13,17 +13,17 @@ require_relative 'test__helper'
 # License:: MIT
 class TestIndexedAnd < Factbase::Test
   def test_make_generates_default_size
-    assert_equal(1000, Factbase::Fuzz.make.query('(always)').to_a.size)
+    assert_equal(1000, Factbase::Fuzz.new.make.query('(always)').to_a.size)
   end
 
   def test_make_with_custom_size
     [0, 150].each do |count|
-      assert_equal(count, Factbase::Fuzz.make(count).query('(always)').to_a.size)
+      assert_equal(count, Factbase::Fuzz.new.make(count).query('(always)').to_a.size)
     end
   end
 
   def test_refuses_negative_count_with_matching_message
-    assert_includes(assert_raises(ArgumentError) { Factbase::Fuzz.make(-1) }.message, 'must not be negative')
+    assert_includes(assert_raises(ArgumentError) { Factbase::Fuzz.new.make(-1) }.message, 'must not be negative')
     fb = Factbase.new
     assert_includes(assert_raises(ArgumentError) { Factbase::Fuzz.new.feed(fb, -1) }.message, 'must not be negative')
   end
@@ -31,7 +31,7 @@ class TestIndexedAnd < Factbase::Test
   def test_feed_accumulates_facts
     total = 0
     fuzz = Factbase::Fuzz.new
-    fb = Factbase::Fuzz.make(0)
+    fb = Factbase::Fuzz.new.make(0)
     [0, 50, 100].each do |count|
       total += count
       fuzz.feed(fb, count)
@@ -40,7 +40,7 @@ class TestIndexedAnd < Factbase::Test
   end
 
   def test_contains_all_required_fields
-    facts = Factbase::Fuzz.make(100).query('(always)').each.to_a
+    facts = Factbase::Fuzz.new.make(100).query('(always)').each.to_a
     facts.each do |fact|
       assert_kind_of(Integer, fact.number)
       assert_kind_of(Integer, fact.cost)
