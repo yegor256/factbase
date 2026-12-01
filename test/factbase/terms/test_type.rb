@@ -13,6 +13,12 @@ require_relative '../../test__helper'
 # Copyright:: Copyright (c) 2024-2026 Yegor Bugayenko
 # License:: MIT
 class TestType < Factbase::Test
+  def test_returns_the_type_of_a_literal_value
+    fb = Factbase.new
+    assert_equal('Integer', fb.query('(type 42)').one)
+    assert_equal(fb.query('(type $v)').one(fb, v: false), fb.query('(type false)').one)
+  end
+
   def test_type
     t = Factbase::Type.new([:foo])
     assert_equal('nil', t.evaluate(fact('foo' => nil), [], Factbase.new))
