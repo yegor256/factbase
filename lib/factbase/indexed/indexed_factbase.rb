@@ -30,6 +30,7 @@ class Factbase::IndexedFactbase
     raise(ArgumentError, 'Wrong type of index') unless idx.is_a?(Hash)
     @idx = idx
     @fresh = fresh
+    @scopes = ObjectSpace::WeakMap.new
   end
 
   # Insert a new fact and return it.
@@ -54,7 +55,8 @@ class Factbase::IndexedFactbase
   # @param [Array<Hash>] maps Possible maps to use
   def query(term, maps = nil)
     term = to_term(term) if term.is_a?(String)
-    Factbase::IndexedQuery.new(@origin.query(term, maps), @idx, self, @fresh)
+    scope = (@scopes[maps] ||= Factbase::IndexedQuery::Scope.new(maps, @idx)) if maps.is_a?(Array)
+    Factbase::IndexedQuery.new(@origin.query(term, maps), @idx, self, @fresh, scope)
   end
 
   # Run an ACID transaction.
