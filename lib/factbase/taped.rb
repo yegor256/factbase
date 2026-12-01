@@ -13,8 +13,9 @@ require_relative '../factbase'
 # Copyright:: Copyright (c) 2024-2026 Yegor Bugayenko
 # License:: MIT
 class Factbase::Taped
-  def initialize(origin, inserted: [], deleted: [], added: [])
+  def initialize(origin, inserted: [], deleted: [], added: [], &tape)
     @origin = origin
+    @tape = tape
     @inserted = inserted
     @deleted = deleted
     @added = added
@@ -52,7 +53,7 @@ class Factbase::Taped
   def each
     return to_enum(__method__) unless block_given?
     @origin.each do |m|
-      yield(TapedHash.new(m, @added))
+      yield(@tape ? @tape.call(m) : TapedHash.new(m, @added))
     end
   end
 
@@ -65,25 +66,24 @@ class Factbase::Taped
   end
 
   def to_a
-    @origin.to_a
+    return @origin.to_a unless @tape
+    @origin.map { |m| @tape.call(m)._source }
   end
 
   def repack(other)
-    Factbase::Taped.new(other, inserted: @inserted, deleted: @deleted, added: @added)
+    Factbase::Taped.new(other, inserted: @inserted, deleted: @deleted, added: @added, &@tape)
   end
 
   def &(other)
     guard(other)
-    if other == [] || @origin.empty?
-      return Factbase::Taped.new([], inserted: @inserted, deleted: @deleted, added: @added)
-    end
+    return repack([]) if other == [] || @origin.empty?
     join(other, &:&)
   end
 
   def |(other)
     guard(other)
-    return Factbase::Taped.new(to_a, inserted: @inserted, deleted: @deleted, added: @added) if other == []
-    return Factbase::Taped.new(other, inserted: @inserted, deleted: @deleted, added: @added) if @origin.empty?
+    return repack(to_a) if other == []
+    return repack(other) if @origin.empty?
     join(other, &:|)
   end
 
@@ -179,6 +179,6 @@ class Factbase::Taped
 
   def join(other)
     guard(other)
-    Factbase::Taped.new(yield(@origin.to_a, other.to_a), inserted: @inserted, deleted: @deleted, added: @added)
+    repack(yield(to_a, other.to_a))
   end
 end
