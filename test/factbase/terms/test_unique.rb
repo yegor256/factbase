@@ -57,4 +57,15 @@ class TestUnique < Factbase::Test
     assert(t.evaluate(fact('foo' => 2, 'bar' => 'x', 'baz' => true), [], Factbase.new))
     refute(t.evaluate(fact('foo' => 1, 'bar' => 'x', 'baz' => true), [], Factbase.new))
   end
+
+  def test_remembers_only_the_suffixes_seen_for_each_prefix
+    term = Factbase::Unique.new(%i[foo bar])
+    fb = Factbase.new
+    assert(term.evaluate(fact('foo' => [1, 2], 'bar' => ['x']), [], fb))
+    assert(term.evaluate(fact('foo' => [2], 'bar' => %w[x y]), [], fb))
+    assert(term.evaluate(fact('foo' => [1], 'bar' => ['y']), [], fb))
+    refute(term.evaluate(fact('foo' => [1, 2], 'bar' => %w[x y]), [], fb))
+    term.forget
+    assert(term.evaluate(fact('foo' => [1, 2], 'bar' => %w[x y]), [], fb))
+  end
 end
