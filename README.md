@@ -205,12 +205,15 @@ Types may be converted:
 * `(to_integer v)` is an integer of `v`
 * `(to_string v)` is a string of `v`
 * `(to_float v)` is a float of `v`
-* `(to_time v)` converts the first value of `v` to a time, interpreting numbers as Unix seconds
+* `(to_time v)` converts the first value of `v` to a time.
+  Numbers are interpreted as Unix seconds.
 
 Two terms help diagnose a query:
 
-* `(assert "message" t)` returns `true` when `t` passes the assertion and raises the given message otherwise
-* `(traced t)` prints the expression and its result to standard output, then returns that result
+* `(assert "message" t)` returns `true` when `t` passes the assertion.
+  Otherwise, it raises the given message.
+* `(traced t)` prints the expression and its result to standard output,
+  then returns that result.
 
 One term is for meta-programming:
 
