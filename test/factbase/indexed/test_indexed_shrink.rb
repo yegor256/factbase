@@ -43,6 +43,32 @@ class TestIndexedShrink < Factbase::Test
     assert_equal([1], query.each.map(&:x))
   end
 
+  def test_does_not_export_a_stamp_for_an_unindexed_scope
+    idx = {}
+    fb = Factbase::IndexedFactbase.new(Factbase.new, idx)
+    1000.times { |i| fb.query('(always)', [{ 'v' => [i] }]).each.to_a }
+    GC.start
+    assert_equal(0, idx.size)
+    assert_empty(Marshal.load(fb.export).fetch(:idx))
+  end
+
+  def test_keeps_two_wrappers_on_the_same_scope_current
+    idx = {}
+    origin = Factbase.new
+    left = Factbase::IndexedFactbase.new(origin, idx)
+    right = Factbase::IndexedFactbase.new(origin, idx)
+    first = { 'x' => [1] }
+    maps = [first]
+    warm = left.query('(eq x 1)', maps)
+    assert_equal([1], warm.each.map(&:x))
+    maps[0] = { 'x' => [2] }
+    assert_equal([2], right.query('(eq x 2)', maps).each.map(&:x))
+    assert_equal([2], left.query('(eq x 2)', maps).each.map(&:x))
+    maps[0] = first
+    assert_equal([1], warm.each.map(&:x))
+    assert_empty(right.query('(eq x 2)', maps).each.to_a)
+  end
+
   def test_answers_like_the_plain_factbase_after_the_scope_shrinks
     ['(eq k 1)', '(exists k)', '(absent e)', '(one k)', '(not (eq s 0))', '(and (eq k 1) (eq s 3))'].each do |q|
       plain = Factbase.new
