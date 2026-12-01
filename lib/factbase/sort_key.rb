@@ -16,7 +16,7 @@ module Factbase::SortKey
   # order instead of the order of their digits (#695).
   # @param [Object] value The value of the sorter property
   # @return [Array] The key to sort by
-  def sort_key(value)
+  def key(value)
     case value
     when Numeric
       [0, value, '']

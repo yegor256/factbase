@@ -24,7 +24,7 @@ class Factbase::Flatten
   # @return [Array<HashMap>] The hashmaps, but improved
   def it
     @maps
-      .sort_by.with_index { |m, i| [Array(m[@sorter]).map { |v| sort_key(v) }, i] }
+      .sort_by.with_index { |m, i| [Array(m[@sorter]).map { |v| key(v) }, i] }
       .map { |m| m.sort.to_h }
       .map! { |m| m.transform_values { |v| v.size == 1 ? v[0] : v } }
   end

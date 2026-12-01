@@ -167,14 +167,14 @@ class Factbase::Rules
       end
       return if result
       text = (@expr.length > 32 ? "#{@expr[0..31]}..." : @expr).inspect
-      failed = failed_operand(term, fact, fb)
-      text = "#{failed} of the #{text}" unless failed.nil? || failed.to_s == term.to_s
+      operand = failed(term, fact, fb)
+      text = "#{operand} of the #{text}" unless operand.nil? || operand.to_s == term.to_s
       raise(ArgumentError, "The fact doesn't match the #{text} rule: #{fact}")
     end
 
     private
 
-    def failed_operand(term, fact, fb)
+    def failed(term, fact, fb)
       return term unless term.op == :and
       term.operands.find { |operand| !operand.evaluate(fact, [], fb) }
     end
