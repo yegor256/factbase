@@ -112,19 +112,17 @@ class Factbase::LazyTaped
   end
 
   def repack(other)
-    ensure_copied!
-    Factbase::Taped.new(other.map { |o| @copies[o] || o }, inserted: @inserted, deleted: @deleted, added: @added)
+    Factbase::Taped.new(other, inserted: @inserted, deleted: @deleted, added: @added) { |map| _tape(map) }
   end
 
   def &(other)
-    return Factbase::Taped.new([], inserted: @inserted, deleted: @deleted, added: @added) if other == []
-    return Factbase::Taped.new([], inserted: @inserted, deleted: @deleted, added: @added) if empty?
+    return repack([]) if other == [] || empty?
     _join(other, &:&)
   end
 
   def |(other)
-    return Factbase::Taped.new(to_a, inserted: @inserted, deleted: @deleted, added: @added) if other == []
-    return Factbase::Taped.new(other, inserted: @inserted, deleted: @deleted, added: @added) if empty?
+    return repack(to_a) if other == []
+    return repack(other) if empty?
     _join(other, &:|)
   end
 
@@ -144,10 +142,9 @@ class Factbase::LazyTaped
   private
 
   def _join(other)
-    ensure_copied!
     raise(ArgumentError, 'Cannot join with another Taped') if other.respond_to?(:inserted)
     raise(ArgumentError, 'Can only join with array') unless other.is_a?(Array)
-    Factbase::Taped.new(yield(to_a, other.to_a), inserted: @inserted, deleted: @deleted, added: @added)
+    repack(yield(to_a, other.to_a))
   end
 
   def _track(copy, original)
