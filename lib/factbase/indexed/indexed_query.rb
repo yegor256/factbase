@@ -19,11 +19,13 @@ class Factbase::IndexedQuery
   # @param [Hash] idx The index
   # @param [Factbase] fb The factbase
   # @param [Set] fresh The set of IDs of newly inserted facts
-  def initialize(origin, idx, fb, fresh)
+  # @param [Scope, nil] scope Guard for an explicit mutable array of maps
+  def initialize(origin, idx, fb, fresh, scope = nil)
     @origin = origin
     @idx = idx
     @fb = fb
     @fresh = fresh
+    @scope = scope
   end
 
   # Print it as a string.
@@ -47,6 +49,7 @@ class Factbase::IndexedQuery
   #  has to be found before this can change.
   def each(fb = @fb, params = {})
     return to_enum(__method__, fb, params) unless block_given?
+    @scope&.refresh
     n = 0
     found =
       begin
@@ -66,6 +69,7 @@ class Factbase::IndexedQuery
   # @param [Hash] params Optional params accessible in the query via the "$" symbol
   # @return [String|Integer|Float|Time|Array|NilClass] The value evaluated
   def one(fb = @fb, params = {})
+    @scope&.refresh
     @origin.one(fb, params).tap { @fresh.clear }
   end
 
@@ -79,6 +83,7 @@ class Factbase::IndexedQuery
   # @return [Integer] Total number of facts deleted
   def delete!(fb = @fb)
     cleared = false
+    @scope&.refresh
     @origin.delete!(fb).tap do |count|
       @idx.clear if count.positive?
       cleared = true
@@ -86,5 +91,32 @@ class Factbase::IndexedQuery
   ensure
     @idx.clear unless cleared
     @fresh.clear
+  end
+
+  # Detect replacement and reordering in caller-owned arrays of maps.
+  class Scope
+    def initialize(maps, idx)
+      @maps = maps
+      @idx = idx
+      @stamp = [maps.object_id, :scope]
+      @before = nil
+    end
+
+    def refresh
+      if current?
+        @before.concat(@maps.drop(@before.size)) if @before.size < @maps.size
+      else
+        @idx.delete_if { |key, _| key.is_a?(Array) && key.first == @maps.object_id }
+        @before = @maps.dup
+        @idx[@stamp] = @before.object_id
+      end
+    end
+
+    private
+
+    def current?
+      @before && @idx[@stamp] == @before.object_id && @before.size <= @maps.size &&
+        @before.each_index.all? { |i| @before[i].equal?(@maps[i]) }
+    end
   end
 end
