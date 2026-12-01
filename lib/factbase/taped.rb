@@ -34,6 +34,7 @@ class Factbase::Taped
   end
 
   def find_by_object_id(oid)
+    materialize
     @origin.find { |m| m.object_id == oid }
   end
 
@@ -58,6 +59,7 @@ class Factbase::Taped
   end
 
   def delete_if
+    materialize
     @origin.delete_if do |m|
       r = yield(m)
       @deleted.append(m.object_id) if r
@@ -66,12 +68,12 @@ class Factbase::Taped
   end
 
   def to_a
-    return @origin.to_a unless @tape
-    @origin.map { |m| @tape.call(m)._source }
+    materialize
+    @origin.to_a
   end
 
   def repack(other)
-    Factbase::Taped.new(other, inserted: @inserted, deleted: @deleted, added: @added, &@tape)
+    Factbase::Taped.new(@tape ? other.dup : other, inserted: @inserted, deleted: @deleted, added: @added, &@tape)
   end
 
   def &(other)
@@ -171,6 +173,13 @@ class Factbase::Taped
   end
 
   private
+
+  # Stage maps before an operation hands the caller an ordinary, mutable Hash.
+  def materialize
+    return unless @tape
+    @origin = @origin.map { |m| @tape.call(m, true) }
+    @tape = nil
+  end
 
   def guard(other)
     raise(ArgumentError, 'Cannot join with another Taped') if other.respond_to?(:inserted)
