@@ -98,7 +98,6 @@ class Factbase::IndexedQuery
     def initialize(maps, idx)
       @maps = maps
       @idx = idx
-      @stamp = [maps.object_id, :scope]
       @before = nil
     end
 
@@ -108,14 +107,13 @@ class Factbase::IndexedQuery
       else
         @idx.delete_if { |key, _| key.is_a?(Array) && key.first == @maps.object_id }
         @before = @maps.dup
-        @idx[@stamp] = @before.object_id
       end
     end
 
     private
 
     def current?
-      @before && @idx[@stamp] == @before.object_id && @before.size <= @maps.size &&
+      @before && @before.size <= @maps.size &&
         @before.each_index.all? { |i| @before[i].equal?(@maps[i]) }
     end
   end
