@@ -46,6 +46,14 @@ class TestToYAML < Factbase::Test
     assert_kind_of(Time, YAML.safe_load(Factbase::ToYAML.new(fb).yaml, permitted_classes: [Time, Symbol])[0]['ts'])
   end
 
+  def test_reads_shared_timestamps_with_the_documented_safe_loader
+    stamp = Time.utc(2024, 3, 18, 9, 10, 11)
+    maps = [{ 'at' => [stamp, stamp] }, { 'at' => [stamp] }]
+    text = Factbase::ToYAML.new(Factbase.new(maps)).yaml
+    assert_equal([maps.first, { 'at' => stamp }], YAML.safe_load(text, permitted_classes: [Time]))
+    refute_match(/^[^\n]*\*\d/m, text)
+  end
+
   def test_string_value
     fb = Factbase.new
     fb.insert.note = 'hello'
