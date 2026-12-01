@@ -42,18 +42,18 @@ class Factbase::Unique < Factbase::TermBase
     keys = axes.fetch(level)
     return leaves(node, keys) if level == axes.size - 1
     replacements = {}.compare_by_identity
-    keys.count do |key|
+    keys.reduce(false) do |fresh, key|
       child = node[key]
       if replacements.key?(child)
         node[key] = replacements.fetch(child).freeze
-        false
+        fresh
       else
         branch = writable(child)
         changed = remember(branch, axes, level + 1)
         node[key] = replacements[child] = changed ? branch : child
-        changed
+        changed || fresh
       end
-    end.positive?
+    end
   end
 
   # Keep uniquely owned nodes mutable for scalar insertions. Copying a
@@ -66,7 +66,10 @@ class Factbase::Unique < Factbase::TermBase
   end
 
   def leaves(node, keys)
-    keys.count { |key| !node.key?(key) && (node[key] = true) }.positive?
+    keys.reduce(false) do |fresh, key|
+      next fresh if node.key?(key)
+      node[key] = true
+    end
   end
 
   # The form a value is remembered in.
