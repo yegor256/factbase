@@ -32,6 +32,39 @@ class TestIndexedRangeManyValues < Factbase::Test
     _assert_yields('(and (gt x 1) (lt x 10))', 1)
   end
 
+  def test_reuses_a_warm_range_across_operators
+    fb = Factbase::IndexedFactbase.new(Factbase.new)
+    [3, 5, 1].each { |v| fb.insert.x = v }
+    assert_equal([5], fb.query('(gt x 3)').each.map(&:x))
+    sorts = []
+    probe =
+      TracePoint.new(:c_call) do |call|
+        sorts << call.self.size if call.self.is_a?(Array) && %i[sort! sort_by!].include?(call.method_id)
+      end
+    probe.enable do
+      assert_equal([3, 5], fb.query('(gte x 3)').each.map(&:x))
+      assert_equal([1], fb.query('(lt x 3)').each.map(&:x))
+      assert_equal([3, 1], fb.query('(lte x 3)').each.map(&:x))
+    end
+    assert_empty(sorts)
+    [4, 0].each { |v| fb.insert.x = v }
+    probe.enable { assert_equal([3, 1, 0], fb.query('(lte x 3)').each.map(&:x)) }
+    assert_equal([2], sorts)
+  end
+
+  def test_range_falls_back_until_an_incompatible_scope_shrinks
+    fb = Factbase::IndexedFactbase.new(Factbase.new)
+    term = fb.to_term('(gt x 1)')
+    maps = [{ 'x' => [3] }]
+    assert_equal(maps, term.predict(maps, fb, {}))
+    maps << { 'x' => ['text'] }
+    assert_nil(term.predict(maps, fb, {}))
+    maps << { 'x' => [4] }
+    assert_nil(term.predict(maps, fb, {}))
+    maps.pop(2)
+    assert_equal(maps, term.predict(maps, fb, {}))
+  end
+
   private
 
   def _assert_yields(query, expected)
