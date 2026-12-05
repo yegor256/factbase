@@ -15,15 +15,16 @@ unless Coverage.running? || ENV['PICKS'] || ARGV.include?('--no-cov')
       SimpleCov::Formatter::CoberturaFormatter
     ]
   )
-  SimpleCov.minimum_coverage(95)
-  SimpleCov.minimum_coverage_by_file(90)
   SimpleCov.start do
-    add_filter 'Rakefile'
-    add_filter 'test/'
-    add_filter 'vendor/'
-    add_filter 'target/'
-    track_files 'lib/**/*.rb'
-    track_files '*.rb'
+    coverage(:line) do
+      minimum 95
+      minimum 90, per: :file
+    end
+    skip 'Rakefile'
+    skip 'test/'
+    skip 'vendor/'
+    skip 'target/'
+    cover('*.rb') { |file| !file.not_loaded? }
   end
 end
 
