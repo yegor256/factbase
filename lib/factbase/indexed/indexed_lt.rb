@@ -4,9 +4,12 @@
 # SPDX-License-Identifier: MIT
 
 require_relative '../../factbase'
+require_relative 'range_index'
 
 # Indexed term 'lt'.
 class Factbase::IndexedLt
+  include Factbase::RangeIndex
+
   def initialize(term, idx)
     @term = term
     @idx = idx
@@ -15,15 +18,11 @@ class Factbase::IndexedLt
   def predict(maps, _fb, params)
     op1, op2 = @term.operands
     return unless op1.is_a?(Symbol) && _scalar?(op2)
-    prop = op1.to_s
     target = op2.is_a?(Symbol) ? bounded(params[op2.to_s]) : op2
     return maps || [] if target.nil?
     target = _floored(target)
-    return unless sortable?(maps, prop)
-    key = [maps.object_id, prop, :facts]
-    @idx[key] ||= { facts: [], count: 0 }
-    entry = @idx[key]
-    _feed(maps.to_a, entry, prop)
+    entry = entry(maps, op1.to_s)
+    return unless entry
     matched = _search(entry, target)
     maps.respond_to?(:repack) ? maps.repack(matched) : matched
   end
@@ -59,28 +58,6 @@ class Factbase::IndexedLt
 
   def _scalar?(item)
     item.is_a?(String) || item.is_a?(Time) || item.is_a?(Integer) || item.is_a?(Float) || item.is_a?(Symbol)
-  end
-
-  def _feed(facts, entry, prop)
-    if entry[:count] > facts.size
-      entry[:facts] = []
-      entry[:count] = 0
-    end
-    return unless entry[:count] < facts.size
-    facts[entry[:count]..].each_with_index do |fact, i|
-      fact[prop]&.each do |v|
-        entry[:facts] << [_floored(v), fact, entry[:count] + i]
-      end
-    end
-    entry[:facts].sort_by! { |pair| pair[0] }
-    entry[:count] = facts.size
-  end
-
-  def sortable?(maps, prop)
-    maps.to_a.flat_map { |fact| fact[prop] || [] }.sort!
-    true
-  rescue ArgumentError
-    false
   end
 
   def _search(entry, target)
