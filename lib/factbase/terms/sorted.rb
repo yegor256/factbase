@@ -3,11 +3,13 @@
 # SPDX-FileCopyrightText: Copyright (c) 2024-2026 Yegor Bugayenko
 # SPDX-License-Identifier: MIT
 
-require_relative '../flatten'
+require_relative '../sort_key'
 require_relative 'base'
 # This class represents a 'sorted' term in the Factbase.
 # It evaluates whether the given facts satisfy the sorted condition.
 class Factbase::Sorted < Factbase::TermBase
+  include Factbase::SortKey
+
   # Constructor.
   # @param [Array] operands Operands
   def initialize(operands)
@@ -32,6 +34,6 @@ class Factbase::Sorted < Factbase::TermBase
     term = @operands[1]
     raise(ArgumentError, "A term is expected, but '#{term}' provided") unless term.is_a?(Factbase::Term)
     blank, valued = fb.query(term, maps).each(fb, params).to_a.partition { |m| m[prop].nil? }
-    _flatten(valued.sort_by.with_index { |m, i| [Factbase::Flatten.key(m[prop].first), i] } + blank)
+    _flatten(valued.sort_by.with_index { |m, i| [key(m[prop].first), i] } + blank)
   end
 end
