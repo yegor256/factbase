@@ -95,17 +95,23 @@ class Factbase::Query
   def delete!(fb = @fb)
     @term.forget
     deleted = 0
-    maybe =
-      (@term.predict(@maps, fb, Factbase::Tee.new({}, {})) || @maps).to_a.map do |m|
-        m.keys.to_h { |key| [key, m[key].to_a] }
-      end
+    predicted = @term.predict(@maps, fb, Factbase::Tee.new({}, {}))
+    prediction = predicted.is_a?(Factbase::Prediction)
+    maybe = (predicted || @maps).to_a.dup
     before = @maps.to_a.dup
     @maps.delete_if do |m|
       original = @maps.source_of(m) if @maps.respond_to?(:source_of)
       pos =
         maybe.index do |candidate|
           source = candidate.instance_variable_get(:@factbase_source_map)
-          source.nil? ? candidate.eql?(m) : source.equal?(m) || source.equal?(original)
+          if !source.nil?
+            source.equal?(m) || source.equal?(original)
+          elsif prediction
+            c = candidate.respond_to?(:_source) ? candidate._source : candidate
+            c.equal?(m) || c.equal?(original)
+          else
+            candidate.eql?(m)
+          end
         end
       d = !pos.nil? && @term.evaluate(Factbase::Accum.new(Factbase::Fact.new(m), {}, false), before, fb)
       maybe.delete_at(pos) if d
