@@ -23,7 +23,7 @@ class Factbase::Query
   include Enumerable
 
   # Constructor.
-  # @param [Array<Fact>] maps Array of facts to start with
+  # @param [Array<Hash>] maps Array of facts to start with
   # @param [String|Factbase::Term] term The query term
   # @param [Factbase] fb The factbase
   def initialize(maps, term, fb)
@@ -75,7 +75,7 @@ class Factbase::Query
     @term.forget
     params = params.transform_keys(&:to_s) if params.is_a?(Hash)
     r = @term.evaluate(Factbase::Tee.new(Factbase::Fact.new({}), params), @maps, fb)
-    unless %w[String Integer Float Time Array NilClass].include?(r.class.to_s)
+    unless %w[String Integer Float TrueClass FalseClass Time Array NilClass].include?(r.class.to_s)
       raise(StandardError, "Incorrect type #{r.class} returned by #{@term}")
     end
     r
@@ -97,7 +97,12 @@ class Factbase::Query
     maybe = (@term.predict(@maps, fb, Factbase::Tee.new({}, {})) || @maps).to_a.dup
     before = @maps.to_a.dup
     @maps.delete_if do |m|
-      pos = maybe.index { |c| c.eql?(m) }
+      original = @maps.source_of(m) if @maps.respond_to?(:source_of)
+      pos =
+        maybe.index do |candidate|
+          source = candidate.instance_variable_get(:@factbase_source_map)
+          source.nil? ? candidate.eql?(m) : source.equal?(m) || source.equal?(original)
+        end
       d = !pos.nil? && @term.evaluate(Factbase::Accum.new(Factbase::Fact.new(m), {}, false), before, fb)
       maybe.delete_at(pos) if d
       deleted += 1 if d

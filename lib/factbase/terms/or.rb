@@ -18,7 +18,7 @@ class Factbase::Or < Factbase::TermBase
 
   # Evaluate term on a fact.
   # @param [Factbase::Fact] fact The fact
-  # @param [Array<Factbase::Fact>] maps All maps available
+  # @param [Array<Hash>] maps All maps available
   # @param [Factbase] fb Factbase to use for sub-queries
   # @return [Boolean] True if any operand evaluates to true, false otherwise
   def evaluate(fact, maps, fb)
@@ -29,8 +29,6 @@ class Factbase::Or < Factbase::TermBase
   end
 
   def simplify
-    unique = Factbase::Simplified.new(@operands).unique
-    return unique[0] if unique.size == 1 && (unique[0].is_a?(Factbase::Term) || unique[0].is_a?(Factbase::TermBase))
-    Factbase::Term.new(@op, unique)
+    Factbase::Term.new(@op, Factbase::Simplified.new(@operands).unique)
   end
 end

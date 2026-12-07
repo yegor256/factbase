@@ -3,6 +3,7 @@
 # SPDX-FileCopyrightText: Copyright (c) 2024-2026 Yegor Bugayenko
 # SPDX-License-Identifier: MIT
 
+require 'date'
 require_relative '../../lib/factbase'
 require_relative '../../lib/factbase/fact'
 
@@ -18,6 +19,17 @@ class TestFact < Factbase::Test
     [Float::NAN, Float::INFINITY, -Float::INFINITY].each do |v|
       assert_raises(StandardError) { f.value = v }
     end
+  end
+
+  def test_refuses_values_of_unsupported_types
+    f = Factbase::Fact.new({})
+    [:foo, [1], { 'a' => 1 }, Date.new(2024, 1, 1)].each do |v|
+      assert_includes(
+        assert_raises(ArgumentError, v.inspect) { f.value = v }.message,
+        "The type '#{v.class}' of 'value' is not allowed"
+      )
+    end
+    assert_empty(f.all_properties, 'a value of unsupported type is stored in the fact')
   end
 
   def test_injects_data_correctly
@@ -172,6 +184,25 @@ class TestFact < Factbase::Test
       end
     end
     assert_equal('bar', fb.query('(always)').first.foo)
+  end
+
+  def test_keeps_shared_imported_string_frozen_through_brackets
+    src = Factbase.new
+    src.insert.kind = 'book'
+    src.insert.kind = 'book'
+    fb = Factbase.new
+    fb.import(src.export)
+    assert_raises(FrozenError) { fb.query('(always)').each.to_a.first['kind'][0] << '-draft' }
+    assert_equal(%w[book book], fb.query('(always)').each.map(&:kind))
+    assert_equal(2, fb.query("(eq kind 'book')").each.to_a.size)
+  end
+
+  def test_keeps_other_values_of_imported_fact_as_they_are_through_brackets
+    fb = Factbase.new
+    fb.import(Marshal.dump([{ 'foo' => [+'bar', 42, 1.5] }]))
+    vv = fb.query('(always)').first['foo']
+    assert_equal(['bar', 42, 1.5], vv)
+    assert_predicate(vv[0], :frozen?)
   end
 
   def test_keeps_value_of_string_changed_in_rolled_back_txn

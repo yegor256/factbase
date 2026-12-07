@@ -3,8 +3,8 @@
 # SPDX-FileCopyrightText: Copyright (c) 2024-2026 Yegor Bugayenko
 # SPDX-License-Identifier: MIT
 
-require 'backtrace'
 require 'date'
+require 'ellipsized'
 require 'time'
 require_relative '../factbase'
 require_relative 'fact'
@@ -20,6 +20,8 @@ require_relative 'term'
 class Factbase::Syntax
   # If the syntax is broken.
   class Broken < StandardError; end
+
+  MAX_LENGTH = 200
 
   # Ctor.
   #
@@ -42,9 +44,7 @@ class Factbase::Syntax
         t
       end
   rescue StandardError, SystemStackError => e
-    err = "#{e.message} (#{Backtrace.new(e)}) in \"#{@query}\""
-    err = "#{err}, tokens: #{@tokens}" unless @tokens.nil?
-    raise(Broken, err)
+    raise(Broken, "#{e.message.ellipsized(MAX_LENGTH)} in #{@query.inspect.ellipsized(MAX_LENGTH)}")
   end
 
   private
@@ -104,11 +104,18 @@ class Factbase::Syntax
     breaks = ["\n", "\r"]
     opener = nil
     comment = false
+    closed = false
     slashes = 0
     @query.to_s.each_char do |c|
       comment = true if opener.nil? && c == '#'
       comment = false if comment && breaks.include?(c)
       next if comment
+      if closed
+        closed = false
+        unless spaces.include?(c) || c == '('
+          raise(ArgumentError, "Text is glued to a closing quote (#{list.last.inspect}#{c})")
+        end
+      end
       if quotes.include?(c)
         if !opener.nil? && slashes.odd?
           acc.chop!
@@ -117,6 +124,11 @@ class Factbase::Syntax
         elsif opener == c
           acc.slice!(-slashes / 2, slashes / 2) unless slashes.zero?
           opener = nil
+          list << (acc << c)
+          acc = +''
+          slashes = 0
+          closed = true
+          next
         end
       end
       slashes = c == '\\' ? slashes + 1 : 0
@@ -146,7 +158,7 @@ class Factbase::Syntax
         t
       elsif t.start_with?('\'', '"')
         raise(ArgumentError, 'String literal is not closed') if t.length < 2
-        t[1..-2]
+        t[1..-2].freeze
       elsif t.match?(/^(\+|-)?[0-9]+$/)
         Integer(t, 10)
       elsif t.match?(/^[+-]?[0-9]+(\.[0-9]+([eE][+-]?[0-9]+)?|[eE][+-]?[0-9]+)$/)
@@ -155,9 +167,9 @@ class Factbase::Syntax
           raise(ArgumentError, "The float literal #{t} is out of range")
         end
         f
-      elsif t.match?(/^-?[0-9]{4,}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$/)
+      elsif t.match?(/^-?[0-9]{4,}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$/)
         Date.iso8601(t, Date::GREGORIAN)
-        Time.iso8601(t)
+        Time.iso8601(t).utc
       elsif t == 'true'
         true
       elsif t == 'false'

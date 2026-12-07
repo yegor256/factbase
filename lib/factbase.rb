@@ -118,7 +118,7 @@ class Factbase
   def insert
     map = {}
     @maps << map
-    require_relative('factbase/fact')
+    require_relative('factbase/fact') unless defined?(Factbase::Fact)
     Factbase::Fact.new(map)
   end
 
@@ -148,7 +148,7 @@ class Factbase
       raise(ArgumentError, "A query must be a String or a Factbase::Term, while #{term.class} provided")
     end
     maps ||= @maps
-    require_relative('factbase/query')
+    require_relative('factbase/query') unless defined?(Factbase::Query)
     Factbase::Query.new(maps, term, self)
   end
 
@@ -236,6 +236,7 @@ class Factbase
     @maps.delete_if { |m| garbage.key?(m) } unless garbage.empty?
     churn
   ensure
+    taped&.finish!(@maps)
     raise(RuntimeError, 'The txn block was left by break or return, its changes are lost') unless done || $ERROR_INFO
   end
 
@@ -284,7 +285,7 @@ class Factbase
     begin
       data = Marshal.load(bytes)
       data = Marshal.load(data[:maps]) if data.is_a?(Hash) && data.key?(:maps)
-    rescue TypeError, ArgumentError, RegexpError => e
+    rescue TypeError, ArgumentError, RegexpError, RuntimeError, NoMemoryError => e
       raise(StandardError, "The input is not a valid factbase: #{e.message}")
     end
     unless data.is_a?(Array) && data.all?(Hash)

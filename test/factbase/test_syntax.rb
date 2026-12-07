@@ -47,6 +47,90 @@ class TestSyntax < Factbase::Test
     assert_equal(0, fb.query('(eq foo "")').each.to_a.size)
   end
 
+  def test_refuses_text_glued_to_a_closing_quote
+    [
+      "(eq foo 'a'bar)",
+      '(eq foo "a"bar)',
+      "(eq foo ''bar)",
+      '(eq foo ""bar)',
+      "(eq foo 'hello'world)",
+      '(eq foo "hello"world)'
+    ].each do |q|
+      assert_includes(
+        assert_raises(StandardError) { Factbase::Syntax.new(q).to_term }.message,
+        'glued',
+        "Query #{q} should reject glued text"
+      )
+    end
+  end
+
+  def test_refuses_adjacent_glued_string_literals
+    [
+      "(concat 'foo''bar')",
+      '(concat "foo""bar")',
+      '(concat "foo"\'bar\')',
+      '(concat \'foo\'"bar")'
+    ].each do |q|
+      assert_includes(
+        assert_raises(StandardError) { Factbase::Syntax.new(q).to_term }.message,
+        'glued',
+        "Query #{q} should reject glued string literals"
+      )
+    end
+  end
+
+  def test_refuses_digits_or_symbols_glued_to_string
+    [
+      "(eq foo 'hello'123)",
+      '(eq foo "hello"456)',
+      "(eq foo 'hello'_bar)",
+      "(eq foo 'hello'$bar)"
+    ].each do |q|
+      assert_includes(
+        assert_raises(StandardError) { Factbase::Syntax.new(q).to_term }.message,
+        'glued',
+        "Query #{q} should reject glued tokens"
+      )
+    end
+  end
+
+  def test_refuses_glued_text_after_escaped_quote_or_slash
+    [
+      "(eq foo 'it\\'s'glued)",
+      '(eq foo "tail\\\\"glued)'
+    ].each do |q|
+      assert_includes(
+        assert_raises(StandardError) { Factbase::Syntax.new(q).to_term }.message,
+        'glued',
+        "Query #{q} should reject glued text after escape"
+      )
+    end
+  end
+
+  def test_still_ends_a_literal_at_a_bracket
+    assert_equal("(eq foo 'a')", Factbase::Syntax.new("(eq foo 'a')").to_term.to_s)
+    assert_equal("(not (eq foo 'a'))", Factbase::Syntax.new("(not (eq foo 'a'))").to_term.to_s)
+  end
+
+  def test_accepts_valid_delimiters_after_closing_quote
+    [
+      "(foo 'a' 'b')",
+      "(foo 'a'\t'b')",
+      "(foo 'a'\n'b')",
+      "(foo 'a'\r\n'b')",
+      "(and (eq foo 'a')(eq bar 'b'))"
+    ].each do |q|
+      assert_instance_of(Factbase::Term, Factbase::Syntax.new(q).to_term)
+    end
+  end
+
+  def test_queries_with_properly_delimited_strings
+    fb = Factbase.new
+    fb.insert.foo = 'a'
+    assert_equal(1, fb.query("(eq foo 'a')").each.to_a.size)
+    assert_equal(0, fb.query("(eq foo 'b')").each.to_a.size)
+  end
+
   def test_makes_abstract_terms
     {
       '(foo $bar)' => true,
@@ -231,6 +315,46 @@ class TestSyntax < Factbase::Test
     end
   end
 
+  def test_parses_time_with_positive_utc_offset
+    term = Factbase::Syntax.new('(eq when 2024-01-01T12:00:00+03:00)').to_term
+    assert_instance_of(Time, term.operands[1])
+    assert_predicate(term.operands[1], :utc?)
+    assert_equal(Time.utc(2024, 1, 1, 9, 0, 0), term.operands[1])
+    assert_equal('(eq when 2024-01-01T09:00:00Z)', term.to_s)
+  end
+
+  def test_parses_time_with_negative_utc_offset
+    term = Factbase::Syntax.new('(eq when 2024-01-01T12:00:00-05:00)').to_term
+    assert_instance_of(Time, term.operands[1])
+    assert_predicate(term.operands[1], :utc?)
+    assert_equal(Time.utc(2024, 1, 1, 17, 0, 0), term.operands[1])
+    assert_equal('(eq when 2024-01-01T17:00:00Z)', term.to_s)
+  end
+
+  def test_parses_time_with_offset_and_fractional_seconds
+    term = Factbase::Syntax.new('(eq when 2024-01-01T12:00:00.500+02:00)').to_term
+    assert_instance_of(Time, term.operands[1])
+    assert_predicate(term.operands[1], :utc?)
+    assert_equal(Time.utc(2024, 1, 1, 10, 0, 0, 500_000), term.operands[1])
+    assert_equal('(eq when 2024-01-01T10:00:00.500000000Z)', term.to_s)
+  end
+
+  def test_matches_facts_using_offset_time_literal
+    fb = Factbase.new
+    fb.insert.when = Time.utc(2024, 1, 1, 9, 0, 0)
+    assert_equal(1, fb.query('(eq when 2024-01-01T12:00:00+03:00)').count)
+    assert_equal(1, fb.query('(eq when 2024-01-01T04:00:00-05:00)').count)
+  end
+
+  def test_rejects_impossible_time_with_offset
+    assert_raises(Factbase::Syntax::Broken) do
+      Factbase::Syntax.new('(eq created 2024-02-30T12:00:00+03:00)').to_term
+    end
+    assert_raises(Factbase::Syntax::Broken) do
+      Factbase::Syntax.new('(eq created 2024-01-01T12:00:00+25:00)').to_term
+    end
+  end
+
   def test_simple_matching
     m = { 'foo' => ['Hello, world!'], 'bar' => [42], 'z' => [1, 2, 3, 4] }
     {
@@ -328,8 +452,8 @@ class TestSyntax < Factbase::Test
   def test_simplification
     {
       '(foo)' => '(foo)',
-      '(and (foo) (foo))' => '(foo)',
-      '(and (foo) (or (and (eq a 1))) (eq a 1) (foo))' => '(and (foo) (eq a 1))'
+      '(and (foo) (foo))' => '(and (foo))',
+      '(and (foo) (or (and (eq a 1))) (eq a 1) (foo))' => '(and (foo) (or (and (eq a 1))) (eq a 1))'
     }.each do |s, t|
       assert_equal(t, Factbase::Syntax.new(s).to_term.to_s)
     end
@@ -359,6 +483,18 @@ class TestSyntax < Factbase::Test
 
   def test_ends_a_comment_at_a_carriage_return
     assert_equal('(eq x 1)', Factbase::Syntax.new("# comment\r(eq x 1)").to_term.to_s)
+  end
+
+  def test_keeps_broken_message_short
+    [
+      "#{'(not ' * 20_000}(always)#{')' * 20_000}",
+      "(eq x '#{'a' * 100_000}'",
+      '(eq x 1))'
+    ].each do |q|
+      e = assert_raises(Factbase::Syntax::Broken) { Factbase::Syntax.new(q).to_term }
+      assert_operator(e.message.length, :<, 500, e.message)
+      assert_equal(1, e.message.lines.size, e.message)
+    end
   end
 
   def test_refuses_float_literals_out_of_range

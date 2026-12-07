@@ -21,7 +21,7 @@ class Factbase::Matches < Factbase::TermBase
 
   # Evaluate term on a fact.
   # @param [Factbase::Fact] fact The fact
-  # @param [Array<Factbase::Fact>] maps All maps available
+  # @param [Array<Hash>] maps All maps available
   # @param [Factbase] fb Factbase to use for sub-queries
   # @return [Boolean] True if any value matches the regexp, false otherwise
   def evaluate(fact, maps, fb)
@@ -59,17 +59,30 @@ class Factbase::Matches < Factbase::TermBase
     depth = 0
     escaped = false
     property = false
+    name = nil
     lead = nil
     source.each_char.map do |c|
       first = lead
       lead = nil
-      if property
+      if name
+        name = nil if c == name
+      elsif first == :angle && !'=!'.include?(c)
+        name = '>'
+      elsif property
         property = c != '}'
       elsif escaped
         escaped = false
         property = c.casecmp?('p')
       elsif c == '\\'
         escaped = true
+      elsif first == :query && c == '<'
+        lead = :angle
+      elsif first == :query && c == "'"
+        name = c
+      elsif first == :paren && c == '?'
+        lead = :query
+      elsif depth.zero? && c == '('
+        lead = :paren
       elsif first == :open && c == '^'
         lead = :caret
       elsif first && c == ']'
