@@ -104,13 +104,12 @@ class Factbase::Syntax
     breaks = ["\n", "\r"]
     opener = nil
     comment = false
+    slashes = 0
     @query.to_s.each_char do |c|
       comment = true if opener.nil? && c == '#'
       comment = false if comment && breaks.include?(c)
       next if comment
       if quotes.include?(c)
-        slashes = 0
-        slashes += 1 while acc.getbyte(-slashes - 1) == '\\'.ord
         if !opener.nil? && slashes.odd?
           acc.chop!
         elsif opener.nil?
@@ -120,6 +119,7 @@ class Factbase::Syntax
           opener = nil
         end
       end
+      slashes = c == '\\' ? slashes + 1 : 0
       if opener
         acc << c
         next
