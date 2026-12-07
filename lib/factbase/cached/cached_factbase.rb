@@ -68,12 +68,17 @@ class Factbase::CachedFactbase
   #
   # @return [Factbase::Churn] How many facts have been changed (zero if rolled back)
   def txn
+    before = @cache.keys
     churn = nil
     churn =
       @origin.txn do |fbt|
-        yield(Factbase::CachedFactbase.new(fbt, {}))
+        yield(Factbase::CachedFactbase.new(fbt, @cache))
       end
   ensure
-    @cache.clear if churn.nil? || !churn.zero?
+    if churn.nil? || !churn.zero?
+      @cache.clear
+    else
+      (@cache.keys - before).each { |k| @cache.delete(k) }
+    end
   end
 end
