@@ -155,9 +155,11 @@ continues to the end of the line.
 
 Write numbers and booleans without quotes, for example `(eq balance -2)`,
 `(gt weight 1.5e-3)`, `(eq enabled true)`, or `(eq enabled false)`.
-For a `Time`, supply the UTC date and time with seconds and a final `Z`,
-as in `(eq published 2024-01-01T12:00:00Z)`. Fractional seconds are
-allowed. Quoting the timestamp compares a string instead.
+For a `Time`, supply the date and time with seconds and either a final `Z`
+for UTC or an explicit `+HH:MM` or `-HH:MM` offset. The time is normalized
+to UTC, so `(eq published 2024-01-01T12:00:00+03:00)` is the same as
+`(eq published 2024-01-01T09:00:00Z)`. Fractional seconds are allowed.
+Quoting the timestamp compares a string instead.
 
 ### Operators
 
