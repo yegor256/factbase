@@ -125,6 +125,13 @@ class TestFact < Factbase::Test
     assert_equal(2, other.special)
   end
 
+  def test_writes_a_property_without_enumerating_methods
+    f = Factbase::Fact.new({})
+    f.define_singleton_method(:methods) { |*| raise(StandardError, 'methods of a fact must not be enumerated') }
+    f.foo = 42
+    assert_equal(42, f.foo, 'a property written without enumerating methods is not read back')
+  end
+
   def test_refuses_names_read_as_booleans
     f = Factbase::Fact.new({})
     %w[true false].each do |n|
