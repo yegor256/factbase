@@ -61,6 +61,31 @@ class TestInv < Factbase::Test
     assert_equal([['ready', false], ['n', 1], ['n', 2]], seen)
   end
 
+  def test_checks_imported_values_without_querying_the_probe
+    src = Factbase.new
+    f = src.insert
+    f.id = 1
+    f.score = 3
+    f.score = 5
+    src.insert.id = 2
+    bytes = src.export
+    seen = []
+    fb = Factbase::Inv.new(Factbase.new) { |property, value| seen << [property, value] }
+    original = Factbase.method(:new)
+    Factbase.define_singleton_method(:new) do |*args|
+      original.call(*args).tap do |probe|
+        probe.define_singleton_method(:query) { |*| raise(StandardError, 'the import probe was queried') }
+      end
+    end
+    begin
+      fb.import(bytes)
+    ensure
+      Factbase.singleton_class.remove_method(:new)
+    end
+    assert_equal([['id', 1], ['score', 3], ['score', 5], ['id', 2]], seen, 'an imported value missed the invariant')
+    assert_equal(2, fb.size, 'the checked facts were not imported')
+  end
+
   def test_refuses_a_nil_factbase
     assert_raises(ArgumentError) { Factbase::Inv.new(nil) { |_p, _v| true } }
   end
