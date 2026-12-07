@@ -332,14 +332,17 @@ Persistence uses Ruby's
   Equality lookups use an inverted index. Range comparisons (`lt`, `lte`,
   `gt`, and `gte`) use sorted values. The decorator can also narrow
   candidates for `exists`, `absent`, and `one`, and combine predictions
-  for `and`, `or`, and `not`. A query falls back to ordinary evaluation
-  when its operands do not support a prediction.
+  for `and`, `or`, and `not`. The `unique` term does not narrow candidates,
+  and a query falls back to ordinary evaluation when its operands do not
+  support a prediction.
 
   Appending a new fact lets an index pick up the new entries on demand.
   Assignments through a freshly inserted fact leave the index in place
   until the next query is evaluated. Later writes through that
   handle invalidate the index, as do writes through query results.
-  Calling `delete!` on an indexed query clears the index.
+  Calling `delete!` on an indexed query clears the index when it deletes
+  at least one fact or raises an error, while a `delete!` that matches no
+  facts returns zero and preserves the index.
 
 ## How to contribute
 
