@@ -4,6 +4,7 @@
 # SPDX-License-Identifier: MIT
 
 require_relative '../../lib/factbase'
+require_relative '../../lib/factbase/indexed/indexed_factbase'
 require_relative '../../lib/factbase/lazy_taped'
 
 require_relative '../test__helper'
@@ -35,6 +36,69 @@ class TestLazyTaped < Factbase::Test
     assert_equal(1, t.size)
     t.each { |m| m['foo'] }
     refute_predicate(t, :copied?)
+  end
+
+  def test_reads_an_indexed_selection_without_copying_the_transaction
+    tape = Factbase::LazyTaped.new((1..20).map { |i| { 'id' => [i], 'tag' => [i % 2] } })
+    fb = Factbase::IndexedFactbase.new(Factbase.new(tape))
+    assert_equal([3], fb.query('(and (eq id 3) (eq tag 1))').each.map(&:id))
+    assert_equal([3, 5], fb.query('(or (eq id 3) (eq id 5))').each.map(&:id))
+    assert_equal((1..19).to_a, fb.query('(not (eq id 20))').each.map(&:id))
+    assert_empty(fb.query('(eq id 21)').each.to_a)
+    refute_predicate(tape, :copied?)
+  end
+
+  def test_copies_the_first_write_through_an_indexed_selection
+    maps = [{ 'id' => [5], 'tag' => [1] }, { 'id' => [7] }]
+    tape = Factbase::LazyTaped.new(maps)
+    fb = Factbase::IndexedFactbase.new(Factbase.new(tape))
+    first = fb.query('(eq id 5)').each.first
+    second = fb.query('(eq id 5)').each.first
+    assert_equal(first['tag'], second['tag'])
+    refute_predicate(tape, :copied?)
+    first.tag = 2
+    assert_predicate(tape, :copied?)
+    assert_equal([1, 2], second['tag'])
+    assert_equal([1], maps.first['tag'])
+    assert_equal([tape.to_a.first.object_id], tape.added)
+  end
+
+  def test_keeps_a_repacked_mutable_array_off_the_original_maps
+    maps = [{ 'x' => [1] }]
+    tape = Factbase::LazyTaped.new(maps)
+    exposed = tape.repack(maps).to_a
+    exposed.first['x'] << 2
+    assert_equal([1], maps.first.fetch('x'))
+    assert_equal([1, 2], tape.to_a.first.fetch('x'))
+    assert_predicate(tape, :copied?)
+    exposed.clear
+    assert_equal(1, maps.size)
+  end
+
+  def test_keeps_a_repacked_deletion_block_off_the_original_maps
+    maps = [{ 'x' => [1] }]
+    tape = Factbase::LazyTaped.new(maps)
+    tape.repack(maps).delete_if do |map|
+      map['x'] << 2
+      true
+    end
+    assert_equal([{ 'x' => [1] }], maps)
+    assert_predicate(tape, :copied?)
+  end
+
+  def test_rolls_back_a_write_to_an_indexed_selection
+    fb = Factbase::IndexedFactbase.new(Factbase.new)
+    fb.insert.x = 1
+    assert_equal(
+      0,
+      fb.txn do |txn|
+        txn.query('(eq x 1)').each.first.x = 2
+        assert_equal([1, 2], txn.query('(eq x 2)').each.first['x'])
+        throw(:rollback)
+      end.to_i
+    )
+    assert_equal([1], fb.query('(eq x 1)').each.first['x'])
+    assert_empty(fb.query('(eq x 2)').each.to_a)
   end
 
   def test_does_not_copy_on_insert
