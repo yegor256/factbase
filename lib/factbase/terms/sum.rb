@@ -25,18 +25,18 @@ class Factbase::Sum < Factbase::TermBase
     assert_args(1)
     k = @operands[0]
     raise(ArgumentError, "A symbol is expected, but '#{k}' provided") unless k.is_a?(Symbol)
-    sum = 0
-    maps.each do |m|
-      vv = m[k.to_s]
-      next if vv.nil?
-      vv = [vv] unless vv.respond_to?(:to_a)
-      vv.each do |v|
-        unless v.is_a?(Integer) || v.is_a?(Float)
-          raise(ArgumentError, "The value '#{v}' of the '#{k}' property is not a number, can't sum it up")
+    Enumerator.new do |values|
+      maps.each do |m|
+        vv = m[k.to_s]
+        next if vv.nil?
+        vv = [vv] unless vv.respond_to?(:to_a)
+        vv.each do |v|
+          unless v.is_a?(Integer) || v.is_a?(Float)
+            raise(ArgumentError, "The value '#{v}' of the '#{k}' property is not a number, can't sum it up")
+          end
+          values << v
         end
-        sum += v
       end
-    end
-    sum
+    end.sum
   end
 end
