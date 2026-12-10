@@ -279,6 +279,7 @@ class Factbase
   # for details.
   #
   # @param [String] bytes Binary string to import
+  # @yieldparam [Integer] count Number of facts appended by this import
   def import(bytes)
     raise(StandardError, 'The input is nil, cannot load a factbase') if bytes.nil?
     raise(StandardError, 'Empty input, cannot load a factbase') if bytes.empty?
@@ -291,7 +292,7 @@ class Factbase
     unless data.is_a?(Array) && data.all?(Hash)
       raise(StandardError, 'The input is not a valid factbase: expected an array of maps')
     end
-    @maps.concat(normalize(data))
+    @maps.concat(normalize(data)).tap { yield(data.size) if block_given? }
   end
 
   private
