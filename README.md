@@ -159,7 +159,9 @@ There are some boolean terms available in a query
 * `(zero v)` — if any `v` equals to zero
 * `(eq v1 v2)` — if any `v1` equals to any `v2`
 * `(lt v1 v2)` — if any `v1` is less than any `v2`
+* `(lte v1 v2)` — if any `v1` is less than or equal to any `v2`
 * `(gt v1 v2)` — if any `v1` is greater than any `v2`
+* `(gte v1 v2)` — if any `v1` is greater than or equal to any `v2`
 * `(many v)` — if `v` has many values
 * `(one v)` — if `v` has one value
 
@@ -203,6 +205,15 @@ Types may be converted:
 * `(to_integer v)` is an integer of `v`
 * `(to_string v)` is a string of `v`
 * `(to_float v)` is a float of `v`
+* `(to_time v)` converts the first value of `v` to a time.
+  Numbers are interpreted as Unix seconds.
+
+Two terms help diagnose a query:
+
+* `(assert "message" t)` returns `true` when `t` passes the assertion.
+  Otherwise, it raises the given message.
+* `(traced t)` prints the expression and its result to standard output,
+  then returns that result.
 
 One term is for meta-programming:
 
