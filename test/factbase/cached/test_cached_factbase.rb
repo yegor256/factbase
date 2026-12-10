@@ -227,4 +227,9 @@ class TestCachedFactbase < Factbase::Test
     assert_equal(42, fb.query('(agg (always) (max bar))').one)
     refute(cache.keys.any? { |k| k.is_a?(Array) && k.last == '(max bar)' })
   end
+
+  def test_refuses_a_keyword_it_does_not_read
+    fb = Factbase.new
+    assert_raises(ArgumentError) { Factbase::CachedFact.new(fb.insert, {}, fresh: true) }
+  end
 end
