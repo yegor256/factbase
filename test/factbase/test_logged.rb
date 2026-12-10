@@ -147,7 +147,12 @@ class TestLogged < Factbase::Test
   def test_with_txn_rollback
     log = Loog::Buffer.new
     fb = Factbase::Logged.new(Factbase.new, log)
-    assert_predicate(fb.txn { raise(Factbase::Rollback) }, :zero?)
+    assert_predicate(
+      fb.txn do |fbt|
+        fbt.insert.foo = 1
+        raise(Factbase::Rollback)
+      end, :zero?
+    )
     assert_equal(0, fb.size)
     assert_includes(log.to_s, 'rolled back', log)
     refute_includes(log.to_s, 'didn\'t touch', log)
