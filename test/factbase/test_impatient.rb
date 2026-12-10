@@ -190,6 +190,23 @@ class TestImpatient < Factbase::Test
     assert_equal(1, fb.query('(always)').each { sleep(0.02) })
   end
 
+  def test_refuses_the_next_fetch_when_successful_fetches_exhaust_the_budget
+    fb = Factbase::Impatient.new(Factbase.new, timeout: 2)
+    3.times { |i| fb.insert.x = i }
+    ticks = [0, 1, 1, 2, 2].each
+    clock = Process.dup
+    clock.define_singleton_method(:clock_gettime) { |_| ticks.next }
+    Factbase::Impatient::Query.const_set(:Process, clock)
+    seen = []
+    assert_includes(
+      assert_raises(StandardError) { fb.query('(always)').each { |f| seen << f.x } }.message,
+      'each() ran out of time'
+    )
+    assert_equal([0, 1], seen)
+  ensure
+    Factbase::Impatient::Query.__send__(:remove_const, :Process)
+  end
+
   def test_spends_the_budget_even_when_the_wall_clock_goes_back
     slow = SlowStepsFactbase.new
     5.times { slow.insert.x = 1 }
