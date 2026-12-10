@@ -46,6 +46,27 @@ class TestLogged < Factbase::Test
     assert_equal(2, fb.size)
   end
 
+  def test_logs_only_the_facts_imported_by_this_call
+    log = Loog::Buffer.new
+    origin = Factbase.new
+    origin.insert.other = 7
+    fb = Factbase::Logged.new(origin, log)
+    assert_equal(3, fb.import(Marshal.dump([{ 'id' => [1] }, { 'id' => [2] }])).size)
+    assert_equal([1, 2], fb.query('(exists id)').each.map(&:id))
+    assert_includes(log.to_s, 'Imported 2 fact(s)')
+    assert_raises(StandardError) { fb.import('') }
+    assert_equal(1, log.to_s.scan(/Imported .* fact\(s\)/).size)
+  end
+
+  def test_logs_import_size_through_a_decorator_that_does_not_forward_the_block
+    log = Loog::Buffer.new
+    fb = Factbase::Logged.new(Factbase::CachedFactbase.new(Factbase.new), log)
+    fb.insert
+    fb.import(Marshal.dump([{}, {}]))
+    assert_equal(3, fb.size)
+    assert_includes(log.to_s, 'Imported 2 fact(s)')
+  end
+
   def test_reading_one
     fb = Factbase::Logged.new(Factbase.new, Loog::NULL)
     fb.insert
