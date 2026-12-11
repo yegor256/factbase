@@ -49,6 +49,15 @@ class TestToXML < Factbase::Test
     assert_equal(bad.b, node.text.unpack1('m0').b)
   end
 
+  def test_preserves_a_truncated_utf16_value_as_bytes
+    fb = Factbase.new
+    value = (+'a').force_encoding(Encoding::UTF_16LE)
+    fb.insert.title = value
+    node = Nokogiri::XML.parse(Factbase::ToXML.new(fb).xml, &:strict).at_xpath('/fb/f/title')
+    assert_equal('B', node['t'])
+    assert_equal(value.b, node.text.unpack1('m0'))
+  end
+
   def test_binary_and_latin1_rendering
     fb = Factbase.new
     f = fb.insert

@@ -82,8 +82,9 @@ class Factbase::ToXML
 
   # Convert a string to UTF-8, reading the bytes of a binary one as UTF-8.
   # @param [String] val The string
-  # @return [String] The string in UTF-8, maybe with invalid bytes
+  # @return [String] The string in UTF-8, or the malformed bytes for Base64 output
   def unicode(val)
+    return val unless val.valid_encoding?
     return val.dup.force_encoding(Encoding::UTF_8) if val.encoding == Encoding::BINARY
     val.encode(Encoding::UTF_8)
   rescue EncodingError
