@@ -52,9 +52,9 @@ class TestLazyTapedHash < Factbase::Test
     hash = Factbase::LazyTaped::LazyTapedHash.new(
       { 'x' => [1] },
       Class.new do
-        def get_copied_map(_origin)
-          raise(RuntimeError, 'copy failed')
-        end
+        def get_copied_map(_origin) = raise(RuntimeError, 'copy failed')
+        def copied? = false
+        def finished? = false
       end.new,
       added
     )
