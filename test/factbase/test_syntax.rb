@@ -355,6 +355,18 @@ class TestSyntax < Factbase::Test
     end
   end
 
+  def test_checks_the_minutes_of_a_time_zone_offset
+    %w[+01:60 -01:99].each do |offset|
+      assert_raises(Factbase::Syntax::Broken, offset) do
+        Factbase::Syntax.new("(eq created 2024-01-01T12:00:00#{offset})").to_term
+      end
+    end
+    assert_equal(
+      Time.utc(2024, 1, 1, 10, 1),
+      Factbase::Syntax.new('(eq created 2024-01-01T12:00:00+01:59)').to_term.operands[1]
+    )
+  end
+
   def test_simple_matching
     m = { 'foo' => ['Hello, world!'], 'bar' => [42], 'z' => [1, 2, 3, 4] }
     {
