@@ -112,6 +112,34 @@ class TestTraced < Factbase::Test
     end
   end
 
+  def test_traced_keeps_the_head_limit
+    fb = Factbase.new
+    [1, 2, 3].each { |rank| fb.insert.rank = rank }
+    query = '(traced (head 1 (always)))'
+    assert_output("#{query} -> true\n") do
+      assert_equal([1], fb.query(query).each.map(&:rank))
+    end
+  end
+
+  def test_traced_deletes_only_the_head
+    fb = Factbase.new
+    [1, 2, 3].each { |rank| fb.insert.rank = rank }
+    query = '(traced (head 1 (always)))'
+    assert_output("#{query} -> true\n") do
+      assert_equal(1, fb.query(query).delete!)
+    end
+    assert_equal([2, 3], fb.query('(always)').each.map(&:rank))
+  end
+
+  def test_nested_traced_keeps_the_selector_order
+    fb = Factbase.new
+    [3, 1, 2].each { |rank| fb.insert.rank = rank }
+    query = '(traced (traced (sorted rank (always))))'
+    assert_output("(traced (sorted rank (always))) -> true\n#{query} -> true\n" * 3) do
+      assert_equal([1, 2, 3], fb.query(query).each.map(&:rank))
+    end
+  end
+
   def test_traced_false_in_query_does_not_match
     fb = Factbase.new
     fb.insert.x = 42
