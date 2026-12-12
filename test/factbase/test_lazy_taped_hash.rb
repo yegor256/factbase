@@ -51,11 +51,11 @@ class TestLazyTapedHash < Factbase::Test
     added = []
     hash = Factbase::LazyTaped::LazyTapedHash.new(
       { 'x' => [1] },
-      Class.new do
+      Class.new(Factbase::LazyTaped) do
         def get_copied_map(_origin)
           raise(RuntimeError, 'copy failed')
         end
-      end.new,
+      end.new([]),
       added
     )
     assert_equal('copy failed', assert_raises(RuntimeError) { hash.clear }.message)
@@ -186,7 +186,7 @@ class TestLazyTapedHash < Factbase::Test
   end
 
   def test_does_not_expose_the_original_arrays
-    %i[values map to_h].each do |name|
+    %i[values map to_h to_h_with_block].each do |name|
       fb = Factbase.new
       fb.insert.x = 1
       fb.txn do |transaction|
@@ -203,6 +203,7 @@ class TestLazyTapedHash < Factbase::Test
     case name
     when :values then hash.values.first
     when :map then hash.map { |_key, items| items }.first
+    when :to_h_with_block then hash.to_h { |key, items| [key, items] }['x']
     else hash.to_h['x']
     end
   end
