@@ -87,8 +87,9 @@ class Factbase::IndexedLte
   def _search(entry, target)
     idx = entry[:facts].bsearch_index { |v, _| v > target }
     res = idx.nil? ? entry[:facts] : entry[:facts][0...idx]
-    facts = res.sort_by { |pair| pair[2] }.map { |pair| pair[1] }
-    facts.uniq!(&:object_id)
+    facts = res.uniq { |pair| pair[2] }
+    facts.sort_by! { |pair| pair[2] }
+    facts.map! { |pair| pair[1] }
     facts
   end
 end

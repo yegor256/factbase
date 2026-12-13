@@ -87,8 +87,9 @@ class Factbase::IndexedGte
   def _search(entry, target)
     idx = entry[:facts].bsearch_index { |v, _| v >= target }
     return [] if idx.nil?
-    facts = entry[:facts][idx..].sort_by { |pair| pair[2] }.map { |pair| pair[1] }
-    facts.uniq!(&:object_id)
+    facts = entry[:facts][idx..].uniq { |pair| pair[2] }
+    facts.sort_by! { |pair| pair[2] }
+    facts.map! { |pair| pair[1] }
     facts
   end
 end
