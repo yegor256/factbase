@@ -30,7 +30,7 @@ class Factbase::ToTime < Factbase::TermBase
   private
 
   def parse(value)
-    return value if value.is_a?(Time)
+    return value.dup if value.is_a?(Time)
     return Time.at(value).utc if value.is_a?(Integer) || value.is_a?(Float)
     Time.parse(value.to_s).tap do
       date = value.to_s.match(/\A\s*(\d{4})-(\d{2})-(\d{2})/)

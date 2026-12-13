@@ -23,6 +23,6 @@ class Factbase::ToString < Factbase::TermBase
     assert_args(1)
     vv = _values(0, fact, maps, fb)
     return if vv.nil? || vv.empty? || vv[0].nil?
-    vv[0].to_s
+    vv[0].is_a?(String) ? vv[0].dup : vv[0].to_s
   end
 end
