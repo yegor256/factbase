@@ -9,7 +9,6 @@ require_relative '../factbase'
 require_relative '../factbase/accum'
 require_relative '../factbase/syntax'
 require_relative '../factbase/tallied'
-require_relative 'enumerated'
 
 # A decorator of a Factbase, that checks rules on every set.
 #
@@ -28,7 +27,6 @@ require_relative 'enumerated'
 # License:: MIT
 class Factbase::Rules
   decoor(:fb)
-  include Factbase::Enumerated
 
   def initialize(fb, rules, check = Check.new(rules), uid: nil)
     raise(ArgumentError, 'The "fb" is nil') if fb.nil?
@@ -38,6 +36,14 @@ class Factbase::Rules
     raise(ArgumentError, 'The "check" is nil') if check.nil?
     @check = check
     @uid = uid
+  end
+
+  def each
+    return to_enum(__method__) unless block_given?
+    @fb.each do |map|
+      @check.observe(map) if @check.is_a?(Later)
+      yield(map)
+    end
   end
 
   def insert
@@ -70,12 +76,12 @@ class Factbase::Rules
         end
       ensure
         @check = before
-        later.finish
+        later.finish(churn)
       end
       unless churn.zero?
         everything = churn.deleted.positive?
         fbt.query('(always)').each do |f|
-          next unless later.include?(f) || everything
+          next unless later.include?(f) || everything || later.edited?
           @check.it(f, fbt)
         end
       end
@@ -186,13 +192,29 @@ class Factbase::Rules
       @uid = uid
       @after = after
       @facts = Set.new
+      @maps = {}.compare_by_identity
       @finished = false
+    end
+
+    # Maps exposed via #each can be changed without a fact setter.
+    def observe(map)
+      return if @finished
+      source = map.respond_to?(:_source) ? map._source : map
+      @maps[source] ||= [map, source.transform_values(&:dup)]
+    end
+
+    def edited?
+      @edited
     end
 
     # Make every next check go to the real one, since the transaction is over
     # and a fact inserted in it may still be written to.
-    def finish
+    def finish(churn)
       @finished = true
+      edits = @maps.count { |_, (map, before)| !map.to_h.eql?(before) }
+      @edited = edits.positive?
+      churn.append(0, 0, edits) if @edited && churn.zero?
+      @maps.clear
     end
 
     def it(fact, fb)
