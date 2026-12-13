@@ -258,6 +258,20 @@ class TestRules < Factbase::Test
     end
   end
 
+  def test_insert_checks_existing_dependent_facts_even_with_uid
+    base = Factbase.new
+    first = base.insert
+    first.id = 1
+    first.capacity = 2
+    base.query('(defn fits_capacity "fb.size <= fact.capacity")').one
+    rules = Factbase::Rules.new(base, '(when (exists capacity) (fits_capacity))', uid: 'id')
+    rules.txn { |tx| tx.insert.id = 2 }
+    assert_raises(ArgumentError) { rules.txn { |tx| tx.insert.id = 3 } }
+    assert_equal([1, 2], base.query('(always)').map(&:id))
+  ensure
+    Factbase.new.query('(undef fits_capacity)').one
+  end
+
   def test_commits_a_deletion_with_uid_when_the_rule_still_holds
     base = Factbase.new
     base.insert.id = 1
