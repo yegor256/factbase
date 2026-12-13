@@ -19,6 +19,31 @@ require_relative 'test__helper'
 # Copyright:: Copyright (c) 2024-2026 Yegor Bugayenko
 # License:: MIT
 class TestFactbase < Factbase::Test
+  def test_does_not_write_an_amount_to_every_missing_key_in_a_default_hash
+    map = { 'id' => [1] }
+    map.default = []
+    fb = Factbase.new([map])
+    fb.query('(always)').first.amount = 9
+    assert_equal(0, fb.query('(eq other 9)').count)
+    assert_equal([9], fb.each.first.fetch('amount'))
+    assert_empty(map.default)
+    copy = Factbase.new
+    copy.import(fb.export)
+    assert_equal(9, copy.query('(always)').first.amount)
+  end
+
+  def test_queries_do_not_create_properties_in_a_default_hash
+    map = Hash.new { |hash, key| hash[key] = [] }
+    map['id'] << 1
+    fb = Factbase.new([map])
+    assert_equal(0, fb.query('(exists amount)').count)
+    assert_equal(['id'], map.keys)
+    assert_equal(['id'], fb.each.first.keys)
+    copy = Factbase.new
+    copy.import(fb.export)
+    assert_equal(1, copy.query('(always)').first.id)
+  end
+
   def test_injects_data_correctly
     maps = []
     fb = Factbase.new(maps)
