@@ -66,6 +66,18 @@ class TestLogged < Factbase::Test
     assert_includes(log.to_s, "Nothing found by '#{term}' with {wanted=[7]}")
   end
 
+  def test_describes_utf16_parameters_after_each_and_one
+    plain = Factbase.new
+    key = 'book'.encode('UTF-16LE')
+    plain.insert.label = key
+    log = Loog::Buffer.new
+    fb = Factbase::Logged.new(plain, log)
+    assert_equal(1, fb.query('(eq label $key)').each(fb, key: key).count)
+    assert(fb.query('(eq $key $key)').one(fb, key: key))
+    assert_equal(2, log.to_s.scan('with {key=book}').size)
+    assert_equal(Encoding::UTF_16LE, key.encoding)
+  end
+
   def test_shortens_the_value_found_by_one
     buf = Loog::Buffer.new
     fb = Factbase::Logged.new(Factbase.new, buf)
