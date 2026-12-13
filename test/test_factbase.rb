@@ -44,6 +44,26 @@ class TestFactbase < Factbase::Test
     assert_equal({ foo: [1] }, map)
   end
 
+  def test_deletes_only_the_selected_imported_alias
+    row = { 'n' => [3] }
+    fb = Factbase.new
+    fb.import(Marshal.dump([row, { 'n' => [7] }, row]))
+    churn = fb.txn { |tx| assert_equal(1, tx.query('(head 1 (eq n 3))').delete!) }
+    assert_equal(1, churn.deleted)
+    assert_equal(0, churn.inserted)
+    assert_equal([7, 3], fb.query('(always)').map(&:n))
+  end
+
+  def test_does_not_append_to_another_imported_alias
+    shared = [3]
+    fb = Factbase.new
+    fb.import(Marshal.dump([{ 'id' => [1], 'n' => shared, 'extra' => shared }, { 'id' => [2], 'n' => shared }]))
+    fb.query('(eq id 1)').first.n = 9
+    assert_equal([3, 9], fb.query('(eq id 1)').first['n'])
+    assert_equal([3], fb.query('(eq id 1)').first['extra'])
+    assert_equal([3], fb.query('(eq id 2)').first['n'])
+  end
+
   def test_imports_symbol_keys_alongside_existing_facts
     fb = Factbase.new
     fb.insert.bar = 2
