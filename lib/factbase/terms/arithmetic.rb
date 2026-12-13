@@ -65,10 +65,20 @@ class Factbase::Arithmetic < Factbase::TermBase
       )
     end
     raise(ArgumentError, 'Cannot divide by zero') if @op == :quo && r.is_a?(Numeric) && r.zero?
+    if mixed?(v, r) || mixed?(r, v)
+      float = v.is_a?(Float) ? v : r
+      return float * (v.negative? || r.negative? ? -1 : 1) if float.zero? && %i[* quo].include?(@op)
+      exact = Rational(v).__send__(@op, Rational(r))
+      return exact.numerator.fdiv(exact.denominator)
+    end
     v.__send__(@op, r)
   end
 
   private
+
+  def mixed?(integer, other)
+    integer.is_a?(Integer) && integer.abs.bit_length > Float::MANT_DIG && other.is_a?(Float) && other.finite?
+  end
 
   def misplaced?(left, right)
     return false unless [left, right].any?(Time)
