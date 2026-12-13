@@ -13,6 +13,17 @@ require_relative '../../lib/factbase/to_xml'
 # Copyright:: Copyright (c) 2024-2026 Yegor Bugayenko
 # License:: MIT
 class TestToXML < Factbase::Test
+  def test_round_trips_picosecond_timestamps
+    fb = Factbase.new
+    times = %w[2024-02-29T12:00:00.123456789001Z 2024-02-29T12:00:00.123456789002Z]
+    f = fb.insert
+    times.each { |stamp| f.at = Time.iso8601(stamp) }
+    f.at = Time.utc(2024, 2, 29, 12) + Rational(1, 3)
+    actual = Nokogiri::XML(Factbase::ToXML.new(fb).xml).xpath('/fb/f/at/v').map(&:text)
+    assert_equal(times, actual.first(2))
+    assert_equal('2024-02-29T12:00:00.333333333Z', actual.last)
+  end
+
   def test_simple_rendering
     fb = Factbase.new
     fb.insert.t = Time.now

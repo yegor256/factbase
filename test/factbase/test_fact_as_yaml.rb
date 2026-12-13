@@ -13,6 +13,13 @@ require_relative '../test__helper'
 # Copyright:: Copyright (c) 2024-2026 Yegor Bugayenko
 # License:: MIT
 class TestFactAsYaml < Factbase::Test
+  def test_prints_picosecond_timestamps
+    fact = Factbase.new.insert
+    times = %w[2024-02-29T12:00:00.123456789001Z 2024-02-29T12:00:00.123456789002Z]
+    times.each { |stamp| fact.at = Time.iso8601(stamp) }
+    assert_equal("at: [#{times.join(', ')}]", Factbase::FactAsYaml.new(fact).to_s)
+  end
+
   def test_preserves_nanoseconds_in_time_values
     fact = Factbase.new.insert
     times = [123_456_001, 123_456_999].map { |ns| Time.at(1_700_000_000, ns, :nanosecond).utc }

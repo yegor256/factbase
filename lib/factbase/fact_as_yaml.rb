@@ -6,6 +6,7 @@
 require 'ellipsized'
 require 'yaml'
 require_relative '../factbase'
+require_relative 'flatten'
 
 # Single fact to YAML converter.
 #
@@ -62,7 +63,7 @@ class Factbase::FactAsYaml
   def v_to_s(val)
     s = val
     s = unicode(s).ellipsized.inspect if s.is_a?(String)
-    s = s.getutc.iso8601(9) if s.is_a?(Time)
+    s = Factbase::Flatten.timestamp(s) if s.is_a?(Time)
     s
   end
 
