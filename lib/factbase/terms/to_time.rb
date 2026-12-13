@@ -32,6 +32,9 @@ class Factbase::ToTime < Factbase::TermBase
   def parse(value)
     return value if value.is_a?(Time)
     return Time.at(value).utc if value.is_a?(Integer) || value.is_a?(Float)
+    if Date._parse(value.to_s)[:zone]&.match?(/[+-]\d{2}:?[6-9]\d\z/)
+      raise(ArgumentError, 'offset minutes must be between 00 and 59')
+    end
     Time.parse(value.to_s).tap do
       date = value.to_s.match(/\A\s*(\d{4})-(\d{2})-(\d{2})/)
       next if date.nil? || Date.valid_date?(*date.captures.map { |i| Integer(i, 10) })
