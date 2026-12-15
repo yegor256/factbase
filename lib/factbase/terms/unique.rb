@@ -12,11 +12,11 @@ class Factbase::Unique < Factbase::TermBase
   def initialize(operands)
     super()
     @operands = operands
-    @seen = Set.new
+    @seen = {}
   end
 
   # Forget the tuples seen while earlier facts were evaluated.
-  # @return [Set] The tuples left, none of them
+  # @return [Hash] The prefixes left, none of them
   def forget
     @seen.clear
   end
@@ -30,11 +30,36 @@ class Factbase::Unique < Factbase::TermBase
     raise(ArgumentError, "Too few operands for 'unique' (at least 1 expected)") if @operands.empty?
     vv = (0..(@operands.size - 1)).map { |i| _values(i, fact, maps, fb) }
     return false if vv.any?(nil)
-    tuples = Enumerator.product(*vv).to_a
-    tuples.filter_map { |t| @seen.add?(t.map { |v| _key(v) }) }.any?
+    return false if vv.any?(&:empty?)
+    updates = additions(@seen, vv.map { |values| values.map { |value| _key(value) } }, 0)
+    @seen.merge!(updates)
+    !updates.empty?
   end
 
   private
+
+  # Return only the branches this product extends. Prefixes with the same
+  # suffix share a subtree; compute its replacement once and leave it intact
+  # for prefixes that are outside the current product.
+  def additions(node, axes, level)
+    changes = {}
+    replacements = {}.compare_by_identity
+    axes.fetch(level).each do |value|
+      child = node[value]
+      if level == axes.size - 1
+        changes[value] = true unless child
+      else
+        replacement =
+          replacements.fetch(child) do
+            branch = child || {}
+            extra = additions(branch, axes, level + 1)
+            replacements[child] = extra.empty? ? child : branch.merge(extra)
+          end
+        changes[value] = replacement unless replacement.equal?(child)
+      end
+    end
+    changes
+  end
 
   # The form a value is remembered in.
   #
