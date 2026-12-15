@@ -75,4 +75,19 @@ class TestUnique < Factbase::Test
     term.forget
     assert(term.evaluate(fact('foo' => [1, 2], 'bar' => %w[x y]), [], fb))
   end
+
+  def test_remembers_a_wide_product_within_an_allocation_budget
+    term = Factbase::Unique.new(%i[a b c d])
+    fb = Factbase.new
+    wide = fact(%w[a b c d].to_h { |prop| [prop, (1..30).to_a] })
+    assert_operator(
+      GC.stat(:total_allocated_objects).then do |before|
+        assert(term.evaluate(wide, [], fb), 'the first fact with a wide product is not unique')
+        GC.stat(:total_allocated_objects) - before
+      end,
+      :<, 10_000,
+      'unique materializes all 810,000 combinations of four operands with 30 values each'
+    )
+    refute(term.evaluate(wide, [], fb), 'unique forgets a combination of the wide product')
+  end
 end
