@@ -64,6 +64,10 @@ class TestQuery < Factbase::Test
     assert_operator(inspections(400, deleting: false), :<=, 3 * inspections(200, deleting: false))
   end
 
+  def test_keeps_map_inspections_linear_when_a_plain_factbase_deletes_nothing
+    assert_operator(plain_inspections(400), :<=, 3 * plain_inspections(200))
+  end
+
   def test_keeps_candidate_inspections_linear_when_a_reversed_prediction_deletes_everything
     assert_operator(
       inspections(400, deleting: true, reversed: true), :<=, 3 * inspections(200, deleting: true, reversed: true)
@@ -599,6 +603,24 @@ class TestQuery < Factbase::Test
     term.define_singleton_method(:predict) { |*, **| choices }
     Factbase::Query.new(maps, term, Factbase.new).delete!
     assert_equal(deleting ? 0 : size, maps.size)
+    count
+  end
+
+  def plain_inspections(size)
+    count = 0
+    assert_equal(
+      0,
+      Factbase.new(
+        Array.new(size) do |i|
+          { 'i' => [i] }.tap do |map|
+            map.define_singleton_method(:instance_variable_get) do |name|
+              count += 1 if name == :@factbase_source_map
+              super(name)
+            end
+          end
+        end
+      ).query('(lt i 0)').delete!
+    )
     count
   end
 
