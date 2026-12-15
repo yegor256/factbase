@@ -60,6 +60,16 @@ class TestQuery < Factbase::Test
     end
   end
 
+  def test_keeps_candidate_inspections_linear_when_nothing_is_deleted
+    assert_operator(inspections(400, deleting: false), :<=, 3 * inspections(200, deleting: false))
+  end
+
+  def test_keeps_candidate_inspections_linear_when_a_reversed_prediction_deletes_everything
+    assert_operator(
+      inspections(400, deleting: true, reversed: true), :<=, 3 * inspections(200, deleting: true, reversed: true)
+    )
+  end
+
   def test_deletes_computed_selections_inside_transactions
     with_factbases do |badge, fb|
       fb.query('(always)').delete!
@@ -570,6 +580,27 @@ class TestQuery < Factbase::Test
   end
 
   private
+
+  def inspections(size, deleting:, reversed: false)
+    maps = Array.new(size) { |i| { 'x' => [i] } }
+    count = 0
+    choices =
+      maps.map do |map|
+        candidate = map.dup
+        candidate.instance_variable_set(:@factbase_source_map, map)
+        candidate.define_singleton_method(:instance_variable_get) do |name|
+          count += 1 if name == :@factbase_source_map
+          super(name)
+        end
+        candidate
+      end
+    choices.reverse! if reversed
+    term = Factbase::Syntax.new(deleting ? '(always)' : '(never)').to_term
+    term.define_singleton_method(:predict) { |*, **| choices }
+    Factbase::Query.new(maps, term, Factbase.new).delete!
+    assert_equal(deleting ? 0 : size, maps.size)
+    count
+  end
 
   def with_factbases(maps = [], &)
     {
