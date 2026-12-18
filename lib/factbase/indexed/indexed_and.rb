@@ -37,15 +37,16 @@ class Factbase::IndexedAnd
         end
         entry[:indexed_count] = maps_array.size
       end
-      tuples = Enumerator.product(
-        *@term.operands.sort_by { |o| o.operands.first }.map do |o|
+      groups =
+        @term.operands.sort_by { |o| o.operands.first }.map do |o|
           if o.operands[1].is_a?(Symbol)
             params[o.operands[1].to_s] || []
           else
             [o.operands[1]]
           end
         end
-      )
+      return unless groups.all? { |keys| keys.all? { |v| Factbase::TermBase::TYPES.include?(v.class) } }
+      tuples = Enumerator.product(*groups)
       j =
         tuples.flat_map do |t|
           entry[:index][t.map { |value| normalize(value) }] || []
