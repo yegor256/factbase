@@ -41,10 +41,10 @@ class Factbase::Fuzz
     raise(StandardError, 'Not enough messages for fuzzing') if MESSAGES.size < @max_comments
   end
 
-  def self.make(count = 1000)
+  def make(count = 1000)
     raise(ArgumentError, "Count must not be negative: #{count}") if count.negative?
     fb = Factbase.new
-    Factbase::Fuzz.new.feed(fb, count)
+    feed(fb, count)
     fb
   end
 
