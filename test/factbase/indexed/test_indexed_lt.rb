@@ -31,6 +31,17 @@ class TestIndexedLt < Factbase::Test
     assert_equal(%w[t1 t2 t3], term.predict(maps, Factbase.new, {}).to_a.map { |m| m['tag'].first })
   end
 
+  def test_range_indexes_keep_each_matching_position_once
+    row = { 'num' => [2, 3] }
+    maps = [row, { 'num' => [4] }, row]
+    idx = {}
+    { lt: 5, lte: 4, gt: 1, gte: 2 }.each do |op, bound|
+      term = Factbase::Term.new(op, [:num, bound])
+      term.redress!(Factbase::IndexedTerm, idx: idx)
+      assert_equal(maps, term.predict(maps, Factbase.new, {}), op.to_s)
+    end
+  end
+
   def test_predicts_on_lt
     term = Factbase::Term.new(:lt, [:foo, 42])
     term.redress!(Factbase::IndexedTerm, idx: {})
