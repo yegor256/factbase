@@ -49,7 +49,7 @@ class Factbase::Query
     @term.forget
     yielded = 0
     params = params.transform_keys(&:to_s) if params.is_a?(Hash)
-    maybe = @term.predict(@maps, fb, Factbase::Tee.new({}, params))
+    maybe = predict(fb, params)
     maybe ||= @maps unless maybe.equal?(@maps)
     maybe.each do |m|
       extras = {}
@@ -94,7 +94,7 @@ class Factbase::Query
   def delete!(fb = @fb)
     @term.forget
     deleted = 0
-    maybe = (@term.predict(@maps, fb, Factbase::Tee.new({}, {})) || @maps).to_a.dup
+    maybe = (predict(fb, {}) || @maps).to_a.dup
     before = @maps.to_a.dup
     @maps.delete_if do |m|
       original = @maps.source_of(m) if @maps.respond_to?(:source_of)
@@ -112,6 +112,20 @@ class Factbase::Query
   end
 
   private
+
+  # Plan through trace wrappers only for selectors that change the rows or
+  # their order. Using a normal filter's prediction here would skip the trace
+  # output for rejected facts. Keep the original term for evaluation.
+  def predict(fb, params)
+    selector = @term
+    while selector.is_a?(Factbase::Term) && selector.op == :traced && selector.operands.size == 1
+      inner = selector.operands.first
+      break unless inner.is_a?(Factbase::Term)
+      selector = inner
+    end
+    planner = !selector.equal?(@term) && %i[head sorted inverted].include?(selector.op) ? selector : @term
+    planner.predict(@maps, fb, Factbase::Tee.new({}, params))
+  end
 
   # Make sure that the factbase is not a +Hash+ of query parameters.
   # @param [Factbase] fb The factbase
