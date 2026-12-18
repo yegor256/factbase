@@ -54,7 +54,11 @@ class Factbase::Rules
     after = Factbase.new
     after.import(@fb.export)
     after.import(bytes)
-    probe.query('(always)').each { |f| @check.it(f, after) }
+    later = Later.new(@uid, @check)
+    probe.query('(always)').each do |f|
+      later.identifiers(f)
+      @check.it(f, after)
+    end
     @fb.import(bytes)
   end
 
@@ -197,19 +201,20 @@ class Factbase::Rules
 
     def it(fact, fb)
       return @after.it(fact, fb) if @finished
-      return if @uid.nil?
-      a = fact[@uid]
-      return if a.nil?
-      raise(ArgumentError, "More than one #{@uid.inspect} in the fact: #{a}") if a.size > 1
-      @facts << a.first
+      a = identifiers(fact)
+      @facts << a.first unless a.nil?
     end
 
     def include?(fact)
-      return true if @uid.nil?
+      a = identifiers(fact)
+      a.nil? || @facts.include?(a.first)
+    end
+
+    def identifiers(fact)
+      return if @uid.nil?
       a = fact[@uid]
-      return true if a.nil?
-      raise(ArgumentError, "More than one #{@uid.inspect} in the fact: #{a}") if a.size > 1
-      @facts.include?(a.first)
+      raise(ArgumentError, "More than one #{@uid.inspect} in the fact: #{a}") if a && a.size > 1
+      a
     end
   end
 end

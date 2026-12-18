@@ -334,6 +334,22 @@ class TestRules < Factbase::Test
     assert_equal(1, fb.size)
   end
 
+  def test_checks_uid_cardinality_before_importing_any_rows
+    batch = Factbase.new
+    batch.insert.id = 2
+    invalid = batch.insert
+    invalid.id = 3
+    invalid.id = 4
+    fb = Factbase::Rules.new(Factbase.new, '(always)', uid: 'id')
+    fb.insert.id = 1
+    assert_includes(assert_raises(ArgumentError) { fb.import(batch.export) }.message, 'More than one "id"')
+    assert_equal([1], fb.query('(always)').map(&:id))
+    valid = Factbase.new
+    valid.insert.id = 5
+    fb.import(valid.export)
+    assert_equal([1, 5], fb.query('(always)').map(&:id))
+  end
+
   def test_checks_a_txn_against_the_pending_factbase
     fb = Factbase.new
     fb.insert.v = 1
