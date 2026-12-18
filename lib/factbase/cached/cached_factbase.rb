@@ -57,9 +57,20 @@ class Factbase::CachedFactbase
   # @param [String] term The term to use
   # @param [Array<Hash>] maps Possible maps to use
   def query(term, maps = nil)
+    if maps
+      return Factbase::CachedQuery.new(@origin.query(uncached(term), maps), @cache, self, cacheable: false)
+    end
     term = to_term(term) if term.is_a?(String)
     Factbase::CachedQuery.new(@origin.query(term, maps), @cache, self, cacheable: maps.nil? && !term.abstract?)
   end
+
+  # A caller can edit a supplied subset without writing to the factbase.
+  # Leave the original compiled term available for full queries.
+  def uncached(term)
+    return term unless term.is_a?(Factbase::CachedTerm)
+    Factbase::Term.new(term.op, term.operands.map { |op| uncached(op) })
+  end
+  private :uncached
 
   # Run an ACID transaction.
   #
