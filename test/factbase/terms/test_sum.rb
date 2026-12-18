@@ -13,6 +13,15 @@ require_relative '../../test__helper'
 # Copyright:: Copyright (c) 2024-2026 Yegor Bugayenko
 # License:: MIT
 class TestSum < Factbase::Test
+  def test_preserves_small_adjustments_when_large_amounts_cancel
+    fb = Factbase.new
+    fb.insert.amount = 1.0e16
+    correction = fb.insert
+    correction.amount = 1.0
+    correction.amount = -1.0e16
+    assert_in_delta(1.0, fb.query('(agg (always) (sum amount))').one)
+  end
+
   def test_sum_regular_values
     assert_equal(
       60,
