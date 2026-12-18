@@ -13,6 +13,16 @@ require_relative '../../test__helper'
 # Copyright:: Copyright (c) 2024-2026 Yegor Bugayenko
 # License:: MIT
 class TestBest < Factbase::Test
+  def test_keeps_imported_values_after_editing_min_and_max
+    source = Factbase.new
+    %w[Alice Zoe].each { |name| source.insert.name = name }
+    fb = Factbase.new
+    fb.import(source.export)
+    fb.query('(min name)').one.replace('Beth')
+    fb.query('(max name)').one.replace('Zack')
+    assert_equal(%w[Alice Zoe], fb.query('(always)').map(&:name))
+  end
+
   def test_best_always_left
     assert_equal(
       20,
