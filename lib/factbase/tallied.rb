@@ -36,10 +36,14 @@ class Factbase::Tallied
   end
 
   def import(bytes)
-    probe = Factbase.new
-    probe.import(bytes)
-    @fb.import(bytes)
-    @churn.append(probe.size, 0, 0)
+    count = nil
+    if @fb.is_a?(Factbase) && @fb.method(:import).owner == Factbase
+      @fb.import(bytes) { |n| count = n }
+    else
+      Factbase.new.import(bytes) { |n| count = n }
+      @fb.import(bytes)
+    end
+    @churn.append(count, 0, 0)
   end
 
   def txn
