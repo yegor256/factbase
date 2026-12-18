@@ -29,8 +29,13 @@ class TestRules < Factbase::Test
   def test_check_with_id
     fb = Factbase::Rules.new(Factbase.new, '(exists foo)', uid: 'id')
     fb.txn do |fbt|
-      fbt.insert.foo = 42
+      f = fbt.insert
+      f.id = 1
+      f.foo = 42
     end
+    assert_equal([42], fb.query('(eq id 1)').each.map(&:foo))
+    assert_raises(ArgumentError) { fb.txn { |fbt| fbt.insert.id = 2 } }
+    assert_equal([1], fb.query('(always)').each.map(&:id))
   end
 
   def test_refuses_fact_without_uid_that_breaks_rule
