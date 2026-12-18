@@ -550,6 +550,24 @@ class TestQuery < Factbase::Test
     )
   end
 
+  def test_editing_string_conversion_does_not_change_query_parameters
+    fb = Factbase.new
+    query = fb.query('(to_string $label)')
+    label = +'draft'
+    query.one(fb, label: [label]).replace('ready')
+    assert_equal('draft', label)
+    assert_equal('draft', query.one(fb, label: [label]))
+  end
+
+  def test_changing_converted_time_zone_does_not_change_query_parameters
+    fb = Factbase.new
+    stamp = Time.new(2026, 1, 1, 3, 0, 0, '+03:00')
+    result = fb.query('(to_time $stamp)').one(fb, stamp: stamp)
+    assert_equal(10_800, result.utc_offset)
+    assert_equal(Time.utc(2026, 1, 1), result.utc)
+    assert_equal(10_800, stamp.utc_offset)
+  end
+
   def test_one_accepts_boolean_terms
     fb = Factbase.new
     fb.insert.what = 'issue'
