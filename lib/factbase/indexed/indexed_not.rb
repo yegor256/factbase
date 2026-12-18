@@ -4,9 +4,12 @@
 # SPDX-License-Identifier: MIT
 
 require_relative '../../factbase'
+require_relative 'candidates'
 
 # Indexed term 'not'.
 class Factbase::IndexedNot
+  include Factbase::Candidates
+
   def initialize(term, idx)
     @term = term
     @idx = idx
@@ -70,7 +73,7 @@ class Factbase::IndexedNot
       entry[:facts] = nil
       entry[:yes_set] = nil
     else
-      yes_set = yes.to_a.to_set
+      yes_set = candidates(yes).to_set
       entry[:yes_set] = yes_set
       entry[:facts] = facts.reject { |m| yes_set.include?(m) }
     end
