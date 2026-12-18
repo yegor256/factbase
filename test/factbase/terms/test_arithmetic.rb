@@ -12,6 +12,26 @@ require_relative '../../test__helper'
 # Copyright:: Copyright (c) 2024-2026 Yegor Bugayenko
 # License:: MIT
 class TestArithmetic < Factbase::Test
+  def test_preserves_large_mixed_differences
+    fb = Factbase.new
+    near = 2**53
+    assert_in_delta(1.0, fb.query("(plus #{near + 1} -#{near}.0)").one)
+    assert_in_delta(-1.0, fb.query("(minus #{near}.0 #{near + 1})").one)
+    fb.insert.total = near + 1
+    assert_equal(1, fb.query("(gt (minus total #{near}.0) 0)").count)
+    assert_equal(0, fb.query("(zero (minus total #{near}.0))").count)
+  end
+
+  def test_preserves_finite_large_mixed_scaling
+    fb = Factbase.new
+    amount = 10**400
+    assert_in_epsilon(1e100, fb.query("(times #{amount} 1e-300)").one, 1e-14)
+    assert_in_epsilon(1e100, fb.query("(times 1e-300 #{amount})").one, 1e-14)
+    assert_in_epsilon(1e-100, fb.query("(div 1e300 #{amount})").one, 1e-14)
+    assert_in_epsilon(1e100, fb.query("(div #{amount} 1e300)").one, 1e-14)
+    assert_equal(-1, (1.0 / fb.query("(times #{amount} -0.0)").one).infinite?)
+  end
+
   def test_refuses_to_multiply_a_time
     assert_raises(ArgumentError, 'multiplying a time is not refused') do
       Factbase::Arithmetic.new(:*, [:t, 2]).evaluate(fact('t' => Time.utc(2026, 1, 1)), [], Factbase.new)
