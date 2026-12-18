@@ -64,4 +64,30 @@ class TestUnique < Factbase::Test
       'the fact without bar is reported unique'
     )
   end
+
+  def test_remembers_only_the_suffixes_seen_for_each_prefix
+    term = Factbase::Unique.new(%i[foo bar])
+    fb = Factbase.new
+    assert(term.evaluate(fact('foo' => [1, 2], 'bar' => ['x']), [], fb))
+    assert(term.evaluate(fact('foo' => [2], 'bar' => %w[x y]), [], fb))
+    assert(term.evaluate(fact('foo' => [1], 'bar' => ['y']), [], fb))
+    refute(term.evaluate(fact('foo' => [1, 2], 'bar' => %w[x y]), [], fb))
+    term.forget
+    assert(term.evaluate(fact('foo' => [1, 2], 'bar' => %w[x y]), [], fb))
+  end
+
+  def test_remembers_a_wide_product_within_an_allocation_budget
+    term = Factbase::Unique.new(%i[a b c d])
+    fb = Factbase.new
+    wide = fact(%w[a b c d].to_h { |prop| [prop, (1..30).to_a] })
+    assert_operator(
+      GC.stat(:total_allocated_objects).then do |before|
+        assert(term.evaluate(wide, [], fb), 'the first fact with a wide product is not unique')
+        GC.stat(:total_allocated_objects) - before
+      end,
+      :<, 10_000,
+      'unique materializes all 810,000 combinations of four operands with 30 values each'
+    )
+    refute(term.evaluate(wide, [], fb), 'unique forgets a combination of the wide product')
+  end
 end
