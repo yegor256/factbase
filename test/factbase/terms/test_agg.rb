@@ -73,6 +73,19 @@ class TestAgg < Factbase::Test
     )
   end
 
+  def test_resets_a_concrete_selector_between_aggregations
+    maps = [{ 'x' => [1] }, { 'x' => [2] }, { 'x' => [2] }]
+    agg = Factbase::Agg.new([Factbase::Unique.new([:x]), Factbase::Sum.new([:x])])
+    2.times { assert_equal(3, agg.evaluate(fact, maps, Factbase.new)) }
+  end
+
+  def test_runs_prediction_on_a_concrete_selector
+    maps = [{ 'x' => [1] }, { 'x' => [2] }]
+    agg = Factbase::Agg.new([Factbase::Head.new([1, Factbase::Term.new(:always, [])]), Factbase::Sum.new([:x])])
+    assert_equal(1, agg.evaluate(fact, maps, Factbase.new))
+    assert_equal(2, agg.evaluate(fact, maps.reverse, Factbase.new))
+  end
+
   def test_passes_outer_query_params_to_selector
     fb = Factbase.new
     [['eng', 100], ['eng', 200], ['ops', 50]].each do |dept, salary|

@@ -95,6 +95,15 @@ class Factbase::Term < Factbase::TermBase
   # enclosing terms, in order to keep the original message readable.
   class Wrapped < RuntimeError; end
 
+  # A selector built directly from a concrete term needs the same prediction
+  # and reset hooks as a parsed selector. Keep its original implementation.
+  class Selector < Factbase::Term
+    def initialize(term)
+      super(:selector, [])
+      @terms[@op] = term
+    end
+  end
+
   attr_reader :op, :operands
 
   TERMS = {
