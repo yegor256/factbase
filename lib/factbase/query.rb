@@ -75,7 +75,7 @@ class Factbase::Query
     @term.forget
     params = params.transform_keys(&:to_s) if params.is_a?(Hash)
     r = @term.evaluate(Factbase::Tee.new(Factbase::Fact.new({}), params), @maps, fb)
-    unless %w[String Integer Float TrueClass FalseClass Time Array NilClass].include?(r.class.to_s)
+    unless r.nil? || r.is_a?(Array) || Factbase::TermBase::TYPES.any? { |type| r.is_a?(type) }
       raise(StandardError, "Incorrect type #{r.class} returned by #{@term}")
     end
     r

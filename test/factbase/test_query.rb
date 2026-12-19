@@ -541,6 +541,33 @@ class TestQuery < Factbase::Test
     assert_equal(65, fb.query('(agg (always) (sum cost))').one)
   end
 
+  def test_one_accepts_the_same_string_values_as_nested_operands
+    fb = Factbase.new
+    label = Class.new(String).new('paid')
+    assert(fb.query("(eq (at 0 $labels) 'paid')").one(fb, labels: [label]))
+    assert_equal('paid', fb.query('(at 0 $labels)').one(fb, labels: [label]))
+  end
+
+  def test_one_preserves_a_time_subclass_returned_by_a_conversion
+    fb = Factbase.new
+    stamp = Class.new(Time).utc(2026, 1, 2, 3, 4, 5.25)
+    assert_equal(stamp, fb.query('(to_time $value)').one(fb, value: [stamp]))
+  end
+
+  def test_first_and_nth_accept_an_array_subclass
+    fb = Factbase.new([{ 'values' => Class.new(Array).new([1, 2]) }])
+    assert_equal([1, 2], fb.query('(first values)').one)
+    assert_equal([1, 2], fb.query('(nth 0 values)').one)
+  end
+
+  def test_one_rejects_an_unsupported_instance_even_if_its_class_prints_like_a_value_type
+    query = Factbase.new.query('(count)')
+    unexpected = Class.new
+    unexpected.define_singleton_method(:to_s) { 'Integer' }
+    query.instance_variable_get(:@term).define_singleton_method(:evaluate) { |*| unexpected.new }
+    assert_includes(assert_raises(StandardError) { query.one }.message, 'Incorrect type')
+  end
+
   def test_error_names_the_term_not_the_object
     q = Factbase.new.query('(eq what "issue")')
     q.instance_variable_get(:@term).define_singleton_method(:evaluate) { |*| Object.new }
