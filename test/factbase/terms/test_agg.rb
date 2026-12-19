@@ -3,6 +3,7 @@
 # SPDX-FileCopyrightText: Copyright (c) 2024-2026 Yegor Bugayenko
 # SPDX-License-Identifier: MIT
 
+require_relative '../../../lib/factbase/indexed/indexed_factbase'
 require_relative '../../../lib/factbase/syntax'
 require_relative '../../../lib/factbase/term'
 require_relative '../../../lib/factbase/terms/agg'
@@ -133,5 +134,36 @@ class TestAgg < Factbase::Test
         fb.query('(agg (always) (empty (always)))').one
       end
     assert_includes(e.message, "The 'empty' term needs a fact and cannot be used as an aggregate", e.message)
+  end
+
+  def test_empty_parameter_does_not_expand_to_the_outer_property
+    fb = Factbase.new
+    %w[eng ops eng].each { |dept| fb.insert.dept = dept }
+    count = '(agg (eq dept $dept) (count))'
+    query = fb.query("(eq #{count} 0)")
+    assert_equal(%w[eng ops eng], query.each(fb, dept: []).map(&:dept))
+    assert_empty(query.each(fb, dept: %w[eng ops]).to_a)
+    assert_empty(query.to_a)
+    assert_equal(%w[eng eng], fb.query("(eq #{count} 2)").map(&:dept))
+  end
+
+  def test_empty_parameter_has_the_same_presence_in_each_and_one
+    fb = Factbase.new
+    fb.insert.id = 1
+    query = fb.query('(exists $selected)')
+    assert(query.one(fb, selected: []))
+    assert_equal([1], query.each(fb, selected: []).map(&:id))
+    refute(query.one)
+    assert_empty(query.to_a)
+  end
+
+  def test_empty_stored_values_stay_absent_when_empty_parameters_are_bound
+    plain = Factbase.new([{ 'id' => [1], 'dept' => [] }, { 'id' => [2], 'dept' => ['eng'] }])
+    [plain, Factbase::IndexedFactbase.new(plain)].each do |fb|
+      assert_equal([2], fb.query('(exists dept)').map(&:id))
+      assert_equal([1], fb.query('(absent dept)').map(&:id))
+      assert_equal([1, 2], fb.query('(exists $dept)').each(fb, dept: []).map(&:id))
+      assert_equal([1, 2], fb.query('(eq (agg (eq dept $dept) (count)) 0)').each(fb, dept: []).map(&:id))
+    end
   end
 end
