@@ -21,11 +21,8 @@ class Factbase::Agg < Factbase::TermBase
   # @return [Object] The result of evaluation
   def evaluate(fact, maps, fb)
     assert_args(2)
-    selector = @operands[0]
-    unless selector.is_a?(Factbase::Term) || selector.is_a?(Factbase::TermBase)
-      raise(ArgumentError, "A term is expected, but '#{selector}' provided")
-    end
-    term = @operands[1]
+    selector, term = @operands
+    selector = predicate(selector)
     unless term.is_a?(Factbase::Term) || term.is_a?(Factbase::TermBase)
       raise(ArgumentError, "A term is expected, but '#{term}' provided")
     end
