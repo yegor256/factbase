@@ -90,7 +90,8 @@ class Factbase
   # Constructor.
   # @param [Array<Hash>] maps Array of facts to start with
   # Symbol property keys are converted to Strings in copies of their maps.
-  # Maps that already use String keys retain their original identity.
+  # Identity hashes are copied so properties can be addressed by name.
+  # Ordinary maps with String keys retain their original identity.
   def initialize(maps = [])
     @maps = normalize(maps)
   end
@@ -296,19 +297,19 @@ class Factbase
 
   private
 
-  # Normalize Symbol property keys without changing the caller's maps.
+  # Normalize Symbol keys and identity hashes without changing the caller's maps.
   # @param [Array<Hash>, Object] maps Maps or a transaction collection
   # @return [Array<Hash>, Object] Maps with String property names
   def normalize(maps)
     return maps unless maps.is_a?(Array)
-    symbolic = ->(map) { map.is_a?(Hash) && map.keys.any?(Symbol) }
-    return maps unless maps.any?(&symbolic)
+    special = ->(map) { map.is_a?(Hash) && (map.compare_by_identity? || map.keys.any?(Symbol)) }
+    return maps unless maps.any?(&special)
     maps.map do |map|
-      next map unless symbolic.call(map)
+      next map unless special.call(map)
       map.each_with_object({}) do |(key, values), normalized|
         name = key.is_a?(Symbol) ? key.to_s : key
         if normalized.key?(name)
-          raise(ArgumentError, "The map has a duplicate property #{name.inspect} after normalizing Symbol keys")
+          raise(ArgumentError, "The map has a duplicate property #{name.inspect} after normalizing property names")
         end
         normalized[name] = values
       end
