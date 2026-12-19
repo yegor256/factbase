@@ -39,6 +39,35 @@ class TestAgg < Factbase::Test
     end
   end
 
+  def test_does_not_enumerate_unused_parameters
+    fb = Factbase.new
+    fb.insert.id = 1
+    fb.insert.id = 2
+    reads = []
+    unused = [7, 8].lazy.map { |n| reads << n }
+    ['(always)', '(or (always) (eq id $unused))'].each do |selector|
+      assert_equal([1, 2], fb.query("(eq (agg #{selector} (count)) 2)").each(fb, unused: unused).map(&:id))
+      assert_empty(reads, selector)
+    end
+  end
+
+  def test_reads_a_used_binding_once_for_each_outer_row
+    fb = Factbase.new
+    fb.insert.id = 1
+    fb.insert.id = 2
+    reads = []
+    ids =
+      [2].lazy.map do |n|
+        reads << n
+        n
+      end
+    query = fb.query('(eq (agg (eq id $ids) (count)) 1)')
+    assert_equal([1, 2], query.each(fb, ids: ids).map(&:id))
+    assert_equal([2, 2], reads)
+    assert_equal([1, 2], query.each(fb, ids: ids).map(&:id))
+    assert_equal([2, 2, 2, 2], reads)
+  end
+
   def test_agg_with_invalid_arguments
     assert_includes(
       assert_raises(StandardError) do
