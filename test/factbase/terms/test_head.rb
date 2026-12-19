@@ -56,4 +56,28 @@ class TestHead < Factbase::Test
     fb.insert.x = 2
     assert_equal(2, fb.query('(head 99999999999999999999 (always))').each.to_a.size)
   end
+
+  def test_malformed_postprocessors_fail_even_without_prediction
+    fb = Factbase.new
+    fb.insert.id = 1
+    {
+      '(head -1 (always))' => 'non-negative count',
+      '(head 1)' => 'Too few',
+      '(sorted 42 (always))' => 'A symbol',
+      '(sorted id 42)' => 'A term',
+      '(inverted)' => 'Too few',
+      '(inverted 42)' => 'A term'
+    }.each do |text, reason|
+      assert_includes(assert_raises(ArgumentError) { fb.query(text).to_a }.message, reason, text)
+      assert_includes(assert_raises(RuntimeError) { fb.query(text).one }.message, reason, text)
+      assert_includes(assert_raises(RuntimeError) { fb.query("(and (always) #{text})").to_a }.message, reason, text)
+    end
+  end
+
+  def test_short_circuiting_leaves_unreached_postprocessors_alone
+    fb = Factbase.new
+    fb.insert.id = 1
+    assert_equal([1], fb.query('(or (always) (head -1 (always)))').map(&:id))
+    assert_empty(fb.query('(and (never) (sorted 42 (always)))').to_a)
+  end
 end
