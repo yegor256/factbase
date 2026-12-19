@@ -281,6 +281,6 @@ class Factbase::Term < Factbase::TermBase
     raise(ArgumentError, "A non-negative position is expected, but #{i} provided") if i.negative?
     v = _values(1, fact, maps, fb)
     return if v.nil? || i >= v.size
-    v[i]
+    v[i].frozen? ? v[i] : v[i].dup
   end
 end
