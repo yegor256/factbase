@@ -48,6 +48,7 @@ class Factbase::Accum
       kk = args[1].to_s
       vv = []
       vvv = @fact.method_missing(*args)
+      vvv = @props[kk] if @pass && vvv.nil?
       vvv = [vvv] if SCALARS.any? { |t| vvv.is_a?(t) }
       vvv = [vvv] unless vvv.nil? || vvv.respond_to?(:to_a)
       vv += vvv.to_a unless vvv.nil?

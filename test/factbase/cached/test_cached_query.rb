@@ -18,6 +18,17 @@ require_relative '../../test__helper'
 # Copyright:: Copyright (c) 2024-2026 Yegor Bugayenko
 # License:: MIT
 class TestCachedQuery < Factbase::Test
+  def test_a_caller_can_edit_the_values_of_a_projection_without_changing_the_cache
+    fb = Factbase::CachedFactbase.new(Factbase.new)
+    fb.insert.id = 1
+    query = fb.query('(and (as color "blue") (as color "green"))')
+    row = query.to_a.first
+    row['color'].replace(['red'])
+    assert_equal(%w[blue green], query.to_a.first['color'])
+    assert_equal('blue', row.color)
+    assert_nil(fb.query('(always)').first['color'])
+  end
+
   def test_each_stops_when_the_caller_breaks
     fb = Factbase::CachedFactbase.new(Factbase.new, {})
     [1, 2, 3, 0, 4].each { |v| fb.insert.foo = v }
