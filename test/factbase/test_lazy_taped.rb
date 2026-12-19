@@ -13,6 +13,33 @@ require_relative '../test__helper'
 # Copyright:: Copyright (c) 2024-2026 Yegor Bugayenko
 # License:: MIT
 class TestLazyTaped < Factbase::Test
+  def test_isolates_edits_to_imported_strings_in_transaction_snapshots
+    fb = Factbase.new
+    fb.import(Marshal.dump([{ 'labels' => %w[draft final] }]))
+    fb.txn do |tx|
+      tx.each.first.to_h['labels'].first.replace('copy')
+      assert_equal(%w[draft final], tx.each.first['labels'].to_a)
+    end
+    fb.txn do |tx|
+      tx.each.first.transform_values! { |values| values.each(&:upcase!) }
+      assert_equal(%w[DRAFT FINAL], tx.each.first['labels'].to_a)
+      raise(Factbase::Rollback)
+    end
+    assert_equal(%w[draft final], fb.each.first['labels'])
+    churn =
+      fb.txn do |tx|
+        assert_raises(RuntimeError) do
+          tx.each.first.transform_values! do |values|
+            values.first.replace('revised')
+            raise(RuntimeError, 'stopped')
+          end
+        end
+      end
+    assert_equal(1, churn.added)
+    assert_equal(0, churn.inserted)
+    assert_equal(%w[revised final], fb.each.first['labels'])
+  end
+
   def test_copied_state
     t = Factbase::LazyTaped.new([{ 'foo' => [1] }])
     refute_predicate(t, :copied?)
