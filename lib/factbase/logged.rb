@@ -171,6 +171,7 @@ class Factbase::Logged
       return to_enum(__method__, fb, params) unless block_given?
       mono = Process.clock_gettime(Factbase::Logged::MONO)
       r = nil
+      before = total
       qry = @fb.query(@term, @maps)
       tail =
         Factbase::Logged.elapsed do
@@ -183,10 +184,13 @@ class Factbase::Logged
         raise(StandardError, ".query(#{@termtext.inspect}).each() of #{qry.class} returned #{r.class}")
       end
       q = describe(@termtext, params)
-      if r.zero?
-        @tube.say(mono, "Zero/#{total} facts found by #{q} #{tail}")
+      after = total
+      if before != after
+        @tube.say(mono, "Found #{r} fact(s) by #{q} #{tail} (scope size changed from #{before} to #{after})")
+      elsif r.zero?
+        @tube.say(mono, "Zero/#{after} facts found by #{q} #{tail}")
       else
-        @tube.say(mono, "Found #{r}/#{total} fact(s) by #{q} #{tail}")
+        @tube.say(mono, "Found #{r}/#{after} fact(s) by #{q} #{tail}")
       end
       r
     end
