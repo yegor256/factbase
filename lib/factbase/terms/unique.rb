@@ -46,6 +46,7 @@ class Factbase::Unique < Factbase::TermBase
   # @param [Object] value The value, as the fact holds it
   # @return [Object] The form to remember it in
   def _key(value)
+    return -value if value.is_a?(String)
     return value unless value.is_a?(Integer) || value.is_a?(Float)
     return value if value.is_a?(Float) && !value.finite?
     Rational(value)
