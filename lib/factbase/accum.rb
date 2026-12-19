@@ -52,7 +52,7 @@ class Factbase::Accum
       vvv = [vvv] unless vvv.nil? || vvv.respond_to?(:to_a)
       vv += vvv.to_a unless vvv.nil?
       vv += @props[kk] unless @pass || @props[kk].nil?
-      if vv.empty? && vvv.nil?
+      if vv.empty? && (vvv.nil? || !kk.start_with?('$'))
         @props[kk]
       else
         vv

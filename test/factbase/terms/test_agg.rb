@@ -3,6 +3,7 @@
 # SPDX-FileCopyrightText: Copyright (c) 2024-2026 Yegor Bugayenko
 # SPDX-License-Identifier: MIT
 
+require_relative '../../../lib/factbase/indexed/indexed_factbase'
 require_relative '../../../lib/factbase/syntax'
 require_relative '../../../lib/factbase/term'
 require_relative '../../../lib/factbase/terms/agg'
@@ -154,5 +155,15 @@ class TestAgg < Factbase::Test
     assert_equal([1], query.each(fb, selected: []).map(&:id))
     refute(query.one)
     assert_empty(query.to_a)
+  end
+
+  def test_empty_stored_values_stay_absent_when_empty_parameters_are_bound
+    plain = Factbase.new([{ 'id' => [1], 'dept' => [] }, { 'id' => [2], 'dept' => ['eng'] }])
+    [plain, Factbase::IndexedFactbase.new(plain)].each do |fb|
+      assert_equal([2], fb.query('(exists dept)').map(&:id))
+      assert_equal([1], fb.query('(absent dept)').map(&:id))
+      assert_equal([1, 2], fb.query('(exists $dept)').each(fb, dept: []).map(&:id))
+      assert_equal([1, 2], fb.query('(eq (agg (eq dept $dept) (count)) 0)').each(fb, dept: []).map(&:id))
+    end
   end
 end
