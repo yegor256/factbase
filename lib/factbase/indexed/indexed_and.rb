@@ -19,20 +19,19 @@ class Factbase::IndexedAnd
     if @term.operands.all? { |o| o.op == :eq } && @term.operands.size > 1 \
       && @term.operands.all? { |o| o.operands.first.is_a?(Symbol) && _scalar?(o.operands[1]) }
       props = @term.operands.map { |o| o.operands.first }.sort!
-      key = [maps.object_id, props, :multi_and_eq]
+      key = [maps.object_id, props, :multi_and_eq_positions]
       entry = @idx[key]
       maps_array = maps.to_a
       if entry.nil? || entry[:indexed_count] > maps_array.size
-        entry = { index: {}, indexed_count: 0, pos: {}.compare_by_identity }
+        entry = { index: {}, indexed_count: 0 }
         @idx[key] = entry
       end
       if entry[:indexed_count] < maps_array.size
         maps_array[entry[:indexed_count]..].each_with_index do |m, i|
-          entry[:pos][m] = entry[:indexed_count] + i
           _all_tuples(m, props).each do |t|
             key = t.map { |value| normalize(value) }
             entry[:index][key] ||= []
-            entry[:index][key] << m
+            entry[:index][key] << (entry[:indexed_count] + i)
           end
         end
         entry[:indexed_count] = maps_array.size
@@ -50,8 +49,9 @@ class Factbase::IndexedAnd
         tuples.flat_map do |t|
           entry[:index][t.map { |value| normalize(value) }] || []
         end
-      j.uniq!(&:object_id)
-      j.sort_by! { |m| entry[:pos][m] }
+      j.uniq!
+      j.sort!
+      j.map! { |position| maps_array[position] }
       r = maps.respond_to?(:repack) ? maps.repack(j) : j
     else
       fail = false
