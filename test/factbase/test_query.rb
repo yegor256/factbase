@@ -637,6 +637,31 @@ class TestQuery < Factbase::Test
     )
   end
 
+  def test_deletes_the_last_position_of_a_repeated_map
+    [false, true].each do |indexed|
+      repeated = { 'id' => [1] }
+      middle = { 'id' => [2] }
+      rows = [repeated, middle, repeated]
+      raw = Factbase.new(rows)
+      fb = indexed ? Factbase::IndexedFactbase.new(raw) : raw
+      query = fb.query('(head 1 (inverted (always)))')
+      assert_equal([1], query.map(&:id))
+      assert_equal(1, query.delete!)
+      assert_equal([1, 2], fb.query('(always)').map(&:id))
+      assert_same(repeated, rows.first)
+      assert_same(middle, rows.last)
+    end
+  end
+
+  def test_deleting_the_first_position_preserves_the_later_reference
+    repeated = { 'id' => [1] }
+    rows = [repeated, { 'id' => [2] }, repeated]
+    fb = Factbase.new(rows)
+    assert_equal(1, fb.query('(head 1 (always))').delete!)
+    assert_equal([2, 1], fb.query('(always)').map(&:id))
+    assert_same(repeated, rows.last)
+  end
+
   private
 
   def with_factbases(maps = [], &)
