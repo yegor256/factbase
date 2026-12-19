@@ -15,6 +15,24 @@ require_relative '../test__helper'
 # Copyright:: Copyright (c) 2024-2026 Yegor Bugayenko
 # License:: MIT
 class TestRules < Factbase::Test
+  def test_rechecks_existing_limits_when_importing_other_kinds_of_facts
+    base = Factbase.new
+    base.insert.limit = 2
+    base.query('(defn import_fits "fb.size <= fact.limit")').one
+    rules = Factbase::Rules.new(base, '(when (exists limit) (import_fits))')
+    batch = Factbase.new
+    batch.insert.item = 'first'
+    rules.import(batch.export)
+    assert_equal(2, base.size)
+    before = base.export
+    2.times do
+      assert_raises(ArgumentError) { rules.import(batch.export) }
+      assert_equal(before, base.export)
+    end
+  ensure
+    Factbase.new.query('(undef import_fits)').one
+  end
+
   def test_simple_checking
     fb = Factbase::Rules.new(Factbase.new, '(when (exists first) (exists second))')
     f1 = fb.insert
