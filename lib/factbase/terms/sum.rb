@@ -30,7 +30,7 @@ class Factbase::Sum < Factbase::TermBase
     maps.each do |m|
       vv = m[k.to_s]
       next if vv.nil?
-      vv = [vv] unless vv.respond_to?(:to_a)
+      vv = [vv] unless vv.respond_to?(:each)
       vv.each do |v|
         unless v.is_a?(Integer) || v.is_a?(Float)
           raise(ArgumentError, "The value '#{v}' of the '#{k}' property is not a number, can't sum it up")

@@ -17,7 +17,7 @@ class Factbase::Best
     maps.each do |m|
       vv = m[key.to_s]
       next if vv.nil?
-      vv = [vv] unless vv.respond_to?(:to_a)
+      vv = [vv] unless vv.respond_to?(:each)
       vv.each do |v|
         if best.nil?
           best = v
