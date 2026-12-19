@@ -237,4 +237,19 @@ class TestCachedFactbase < Factbase::Test
     assert_equal(42, fb.query('(agg (always) (max bar))').one)
     refute(cache.keys.any? { |k| k.is_a?(Array) && k.last == '(max bar)' })
   end
+
+  def test_aggregate_retains_the_search_history_of_its_second_operand
+    plain = Factbase.new
+    3.times { |i| plain.insert.row = i + 1 }
+    cached = Factbase::CachedFactbase.new(plain)
+    {
+      '(agg (always) (unique (count)))' => [1],
+      '(eq (agg (always) (prev (count))) 3)' => [2, 3],
+      '(agg (always) (and (always) (unique (count))))' => [1]
+    }.each do |selector, expected|
+      assert_equal(expected, plain.query(selector).map(&:row), selector)
+      assert_equal(expected, cached.query(selector).map(&:row), selector)
+      assert_equal(expected, cached.query(selector).map(&:row), selector)
+    end
+  end
 end
