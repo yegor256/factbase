@@ -511,4 +511,23 @@ class TestSyntax < Factbase::Test
     assert_equal('tail\\', Factbase::Syntax.new('(eq x "tail\\\\")').to_term.operands[1])
     assert_equal("x'y", Factbase::Syntax.new("(eq x 'x\\'y')").to_term.operands[1])
   end
+
+  def test_refuses_a_property_glued_to_a_multiline_literal
+    fb = Factbase.new
+    fb.insert.name = 'ada'
+    ["name'one\ntwo\nthree'", "name\"one\nword\nthree\"", "$name'one\ntwo\nthree'"].each do |token|
+      error = assert_raises(Factbase::Syntax::Broken) { fb.query("(eq #{token} 'ada')") }
+      assert_includes(error.message, 'opening quote')
+      assert_includes(error.message, token.split(/['"]/).first)
+    end
+  end
+
+  def test_preserves_delimiters_and_comments_in_a_multiline_value
+    fb = Factbase.new
+    value = "one\nword\n(three # four)"
+    fb.insert.name = value
+    assert_equal(1, fb.query("(eq name '#{value}')").count)
+    assert_equal(1, fb.query("(eq name\n\"#{value}\")").count)
+    assert_equal(value, fb.query("(concat '#{value}')").one)
+  end
 end

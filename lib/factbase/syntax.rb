@@ -120,6 +120,7 @@ class Factbase::Syntax
         if !opener.nil? && slashes.odd?
           acc = acc[0..-2]
         elsif opener.nil?
+          raise(ArgumentError, "Text is glued to an opening quote (#{acc}#{c})") unless acc.empty?
           opener = c
         elsif opener == c
           acc = acc[0..-((slashes / 2) + 1)]
