@@ -20,6 +20,37 @@ end
 # Copyright:: Copyright (c) 2024-2026 Yegor Bugayenko
 # License:: MIT
 class TestAccum < Factbase::Test
+  def test_a_retained_result_forgets_rolled_back_writes_but_keeps_its_projection
+    fb = Factbase.new
+    fb.insert.id = 1
+    retained = nil
+    fb.txn do |tx|
+      retained = tx.query('(as marker "selected")').first
+      retained.label = 'pending'
+      assert_equal('pending', retained.label)
+      throw(:rollback)
+    end
+    refute_includes(retained.all_properties, 'label')
+    assert_nil(retained['label'])
+    assert_equal('selected', retained.marker)
+    retained.label = 'approved'
+    assert_equal('approved', retained.label)
+    assert_equal(['approved'], retained['label'])
+    assert_equal('approved', fb.query('(always)').first.label)
+  end
+
+  def test_a_retained_result_keeps_the_first_committed_addition
+    fb = Factbase.new
+    fb.insert.id = 1
+    retained = nil
+    fb.txn do |tx|
+      retained = tx.query('(always)').first
+      retained.id = 2
+    end
+    assert_equal(2, retained.id)
+    assert_equal([1, 2], retained['id'])
+  end
+
   def test_holds_props
     f = Factbase::Fact.new({})
     props = {}

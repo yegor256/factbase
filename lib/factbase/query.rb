@@ -51,6 +51,7 @@ class Factbase::Query
     params = params.transform_keys(&:to_s) if params.is_a?(Hash)
     maybe = @term.predict(@maps, fb, Factbase::Tee.new({}, params))
     maybe ||= @maps unless maybe.equal?(@maps)
+    transaction = @maps if @maps.respond_to?(:finished?)
     maybe.each do |m|
       extras = {}
       f = Factbase::Fact.new(m)
@@ -60,7 +61,7 @@ class Factbase::Query
         raise(ArgumentError, "Unexpected evaluation result of type #{r.class}, must be Boolean at #{@term}")
       end
       next unless r
-      yield(Factbase::Accum.new(f, extras, true))
+      yield(Factbase::Accum.new(f, extras, true, transaction:))
       yielded += 1
     end
     yielded
