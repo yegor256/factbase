@@ -75,7 +75,7 @@ class Factbase::IndexedEq
     return [operand] unless operand.is_a?(Symbol)
     v = params[operand.to_s]
     return [] if v.nil?
-    v.respond_to?(:each) ? v : [v]
+    v.respond_to?(:each) ? v.to_a : [v]
   end
 
   def normalize(value)
