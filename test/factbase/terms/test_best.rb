@@ -90,4 +90,16 @@ class TestBest < Factbase::Test
       Factbase::Best.new { |a, b| a > b }.evaluate(:ok, maps)
     end
   end
+
+  def test_compares_individual_times_alongside_lists_of_timestamps
+    start = Time.utc(2026, 1, 1)
+    first = start + 0.125
+    last = start + 0.75
+    rows = [{ 'stamp' => last }, {}, { 'stamp' => [start + 0.5, first] }]
+    fb = Factbase.new(rows)
+    assert_equal(first, fb.query('(min stamp)').one)
+    assert_equal(last, fb.query('(max stamp)').one)
+    assert_equal(last, fb.query('(max stamp)', rows.reverse).one)
+    assert_equal(first, fb.query('(min stamp)', rows.reverse).one)
+  end
 end
