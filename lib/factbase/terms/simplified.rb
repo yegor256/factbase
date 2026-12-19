@@ -12,7 +12,7 @@ require_relative '../../factbase'
 # License:: MIT
 class Factbase::Simplified
   WRITERS = %i[as join].freeze
-  STATEFUL = %i[prev traced unique].freeze
+  STATEFUL = %i[defn prev traced undef unique].freeze
 
   def initialize(operands)
     @operands = operands
