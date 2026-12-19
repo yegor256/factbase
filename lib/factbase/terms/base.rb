@@ -111,7 +111,6 @@ class Factbase::TermBase
   # @return [Array|nil] Either array of values or NIL
   def _values(pos, fact, maps, fb)
     v = @operands[pos]
-    v = v.evaluate(fact, maps, fb) if v.is_a?(Factbase::Term)
     v = v.evaluate(fact, maps, fb) if v.is_a?(Factbase::TermBase)
     if v.is_a?(Symbol)
       the_fact(fact)

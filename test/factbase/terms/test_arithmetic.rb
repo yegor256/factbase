@@ -46,4 +46,19 @@ class TestArithmetic < Factbase::Test
       'the distance between two times is not their difference in seconds'
     )
   end
+
+  def test_calculates_after_loading_each_operator_in_isolation
+    require('open3')
+    require('rbconfig')
+    lib = File.expand_path('../../../lib', __dir__)
+    { 'div' => 4, 'minus' => 6, 'times' => 16, 'plus' => 10 }.each do |name, expected|
+      script = <<~RUBY
+        require 'factbase/terms/#{name}'
+        print Factbase::#{name.capitalize}.new([8, 2]).evaluate(nil, [], Factbase.new)
+      RUBY
+      out, err, status = Open3.capture3(RbConfig.ruby, '-I', lib, '-e', script)
+      assert_predicate(status, :success?, "#{script} failed with #{err}")
+      assert_equal(expected.to_s, out, name)
+    end
+  end
 end
