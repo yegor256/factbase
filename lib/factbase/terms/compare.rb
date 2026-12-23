@@ -18,15 +18,14 @@ class Factbase::Compare < Factbase::TermBase
 
   # Evaluate term on a fact.
   # @param [Factbase::Fact] fact The fact
-  # @param [Array<Factbase::Fact>] maps All maps available
+  # @param [Array<Hash>] maps All maps available
   # @param [Factbase] fb Factbase to use for sub-queries
   # @return [Boolean] The result of the comparison
   def evaluate(fact, maps, fb)
     assert_args(2)
     lefts = _values(0, fact, maps, fb)
-    return false if lefts.nil?
     rights = _values(1, fact, maps, fb)
-    return false if rights.nil?
+    return false if lefts.nil? || rights.nil?
     _search(lefts, rights)
   end
 
@@ -64,7 +63,7 @@ class Factbase::Compare < Factbase::TermBase
   # @return [Boolean] The result of the comparison
   def _compare(left, right)
     left.__send__(@op, right)
-  rescue ArgumentError, NoMethodError, TypeError => e
+  rescue ArgumentError, NoMethodError, TypeError, Encoding::CompatibilityError => e
     raise(
       RuntimeError,
       "Cannot compare #{left.inspect} (#{left.class}) " \
