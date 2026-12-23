@@ -156,7 +156,7 @@ class Factbase::Syntax
         t
       elsif t.start_with?('\'', '"')
         raise(ArgumentError, 'String literal is not closed') if t.length < 2
-        t[1..-2]
+        t[1..-2].freeze
       elsif t.match?(/^(\+|-)?[0-9]+$/)
         Integer(t, 10)
       elsif t.match?(/^[+-]?[0-9]+(\.[0-9]+([eE][+-]?[0-9]+)?|[eE][+-]?[0-9]+)$/)
@@ -165,9 +165,9 @@ class Factbase::Syntax
           raise(ArgumentError, "The float literal #{t} is out of range")
         end
         f
-      elsif t.match?(/^-?[0-9]{4,}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$/)
+      elsif t.match?(/^-?[0-9]{4,}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$/)
         Date.iso8601(t, Date::GREGORIAN)
-        Time.iso8601(t)
+        Time.iso8601(t).utc
       elsif t == 'true'
         true
       elsif t == 'false'

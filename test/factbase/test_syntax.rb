@@ -315,6 +315,46 @@ class TestSyntax < Factbase::Test
     end
   end
 
+  def test_parses_time_with_positive_utc_offset
+    term = Factbase::Syntax.new('(eq when 2024-01-01T12:00:00+03:00)').to_term
+    assert_instance_of(Time, term.operands[1])
+    assert_predicate(term.operands[1], :utc?)
+    assert_equal(Time.utc(2024, 1, 1, 9, 0, 0), term.operands[1])
+    assert_equal('(eq when 2024-01-01T09:00:00Z)', term.to_s)
+  end
+
+  def test_parses_time_with_negative_utc_offset
+    term = Factbase::Syntax.new('(eq when 2024-01-01T12:00:00-05:00)').to_term
+    assert_instance_of(Time, term.operands[1])
+    assert_predicate(term.operands[1], :utc?)
+    assert_equal(Time.utc(2024, 1, 1, 17, 0, 0), term.operands[1])
+    assert_equal('(eq when 2024-01-01T17:00:00Z)', term.to_s)
+  end
+
+  def test_parses_time_with_offset_and_fractional_seconds
+    term = Factbase::Syntax.new('(eq when 2024-01-01T12:00:00.500+02:00)').to_term
+    assert_instance_of(Time, term.operands[1])
+    assert_predicate(term.operands[1], :utc?)
+    assert_equal(Time.utc(2024, 1, 1, 10, 0, 0, 500_000), term.operands[1])
+    assert_equal('(eq when 2024-01-01T10:00:00.500000000Z)', term.to_s)
+  end
+
+  def test_matches_facts_using_offset_time_literal
+    fb = Factbase.new
+    fb.insert.when = Time.utc(2024, 1, 1, 9, 0, 0)
+    assert_equal(1, fb.query('(eq when 2024-01-01T12:00:00+03:00)').count)
+    assert_equal(1, fb.query('(eq when 2024-01-01T04:00:00-05:00)').count)
+  end
+
+  def test_rejects_impossible_time_with_offset
+    assert_raises(Factbase::Syntax::Broken) do
+      Factbase::Syntax.new('(eq created 2024-02-30T12:00:00+03:00)').to_term
+    end
+    assert_raises(Factbase::Syntax::Broken) do
+      Factbase::Syntax.new('(eq created 2024-01-01T12:00:00+25:00)').to_term
+    end
+  end
+
   def test_simple_matching
     m = { 'foo' => ['Hello, world!'], 'bar' => [42], 'z' => [1, 2, 3, 4] }
     {
@@ -323,6 +363,25 @@ class TestSyntax < Factbase::Test
       "(or (gt bar 100) (eq foo 'Hello, world!'))" => true
     }.each do |k, v|
       assert_equal(v, Factbase::Syntax.new(k).to_term.evaluate(m, [], Factbase.new), k)
+    end
+  end
+
+  def test_explains_empty_and_non_term_queries
+    {
+      '' => 'No tokens',
+      '   ' => 'No tokens',
+      '# only a comment' => 'No tokens',
+      '()' => 'No token found',
+      '(and ())' => 'No token found',
+      ')' => 'Closing too soon',
+      '42' => 'is not an instance of Term',
+      "'hello'" => 'is not an instance of Term',
+      'x' => 'is not an instance of Term'
+    }.each do |query, message|
+      assert_includes(
+        assert_raises(Factbase::Syntax::Broken) { Factbase::Syntax.new(query).to_term }.message,
+        message, query.inspect
+      )
     end
   end
 
@@ -412,8 +471,8 @@ class TestSyntax < Factbase::Test
   def test_simplification
     {
       '(foo)' => '(foo)',
-      '(and (foo) (foo))' => '(foo)',
-      '(and (foo) (or (and (eq a 1))) (eq a 1) (foo))' => '(and (foo) (eq a 1))'
+      '(and (foo) (foo))' => '(and (foo))',
+      '(and (foo) (or (and (eq a 1))) (eq a 1) (foo))' => '(and (foo) (or (and (eq a 1))) (eq a 1))'
     }.each do |s, t|
       assert_equal(t, Factbase::Syntax.new(s).to_term.to_s)
     end
