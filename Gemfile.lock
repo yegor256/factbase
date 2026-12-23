@@ -30,7 +30,7 @@ GEM
       loog (~> 0.6)
       tago (~> 0.1)
     ellipsized (0.3.0)
-    erb (6.0.7)
+    erb (6.1.0)
     json (3.3.1)
     language_server-protocol (3.17.0.6)
     lint_roller (1.1.0)
@@ -80,7 +80,7 @@ GEM
       psych (>= 4.0.0)
       tsort
     regexp_parser (2.13.4)
-    rexml (3.4.5)
+    rexml (3.5.2)
     rubocop (1.93.0)
       json (>= 2.3)
       language_server-protocol (~> 3.17.0.2)
@@ -117,7 +117,7 @@ GEM
       rexml
       simplecov (~> 1.0)
     stackprof (0.2.27)
-    stringio (3.2.0)
+    stringio (3.2.3)
     tago (0.7.0)
     threads (0.5.0)
       backtrace (~> 0)
