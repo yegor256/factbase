@@ -18,7 +18,7 @@ class Factbase::ToInteger < Factbase::TermBase
   # @param [Factbase::Fact] fact The fact
   # @param [Array<Hash>] maps All maps available
   # @param [Factbase] fb Factbase to use for sub-queries
-  # @return [Integer] Integer representation of the value
+  # @return [Integer, nil] Integer representation of the value, or NIL if the operand is absent
   def evaluate(fact, maps, fb)
     assert_args(1)
     vv = _values(0, fact, maps, fb)
@@ -31,7 +31,10 @@ class Factbase::ToInteger < Factbase::TermBase
   def to_integer(value)
     return 1 if value == true
     return 0 if value == false
-    return Integer(value, 10) if value.is_a?(String)
+    if value.is_a?(String)
+      raise(ArgumentError, 'underscores are not allowed') if value.include?('_')
+      return Integer(value, 10)
+    end
     Integer(value)
   rescue ArgumentError, TypeError, FloatDomainError => e
     raise(RuntimeError, "Cannot convert '#{value}' to Integer in (to_integer ...): #{e.message}")
