@@ -51,13 +51,16 @@ class Factbase::Rules
   def import(bytes)
     probe = Factbase.new
     probe.import(bytes)
-    probe.query('(always)').each { |f| @check.it(f, @fb) }
+    after = Factbase.new
+    after.import(@fb.export)
+    after.import(bytes)
+    probe.query('(always)').each { |f| @check.it(f, after) }
     @fb.import(bytes)
   end
 
   def txn
     before = @check
-    later = Later.new(@uid)
+    later = Later.new(@uid, before)
     @check = later
     @fb.txn do |fbt|
       churn = Factbase::Churn.new
@@ -67,6 +70,7 @@ class Factbase::Rules
         end
       ensure
         @check = before
+        later.finish
       end
       unless churn.zero?
         everything = churn.deleted.positive?
@@ -96,6 +100,11 @@ class Factbase::Rules
 
     def all_properties
       @fact.all_properties
+    end
+
+    # Original map behind the decorated fact.
+    def _source
+      @fact._source
     end
 
     others do |*args|
@@ -132,6 +141,14 @@ class Factbase::Rules
         yield(Fact.new(f, @check, fb))
       end
     end
+
+    def one(fb = @fb, params = {})
+      @query.one(fb, params)
+    end
+
+    def delete!(fb = @fb)
+      @query.delete!(fb)
+    end
   end
 
   # Check one fact.
@@ -144,7 +161,11 @@ class Factbase::Rules
 
     def it(fact, fb)
       term = Factbase::Syntax.new(@expr).to_term
-      return if term.evaluate(fact, [], fb)
+      result = term.evaluate(fact, [], fb)
+      unless result.is_a?(TrueClass) || result.is_a?(FalseClass)
+        raise(ArgumentError, "Unexpected evaluation result of type #{result.class}, must be Boolean at #{term}")
+      end
+      return if result
       text = (@expr.length > 32 ? "#{@expr[0..31]}..." : @expr).inspect
       failed = Check.failed(term, fact, fb)
       text = "#{failed} of the #{text}" unless failed.nil? || failed.to_s == term.to_s
@@ -161,12 +182,21 @@ class Factbase::Rules
   #
   # This is an internal class, it is not supposed to be instantiated directly.
   class Later
-    def initialize(uid)
+    def initialize(uid, after)
       @uid = uid
+      @after = after
       @facts = Set.new
+      @finished = false
     end
 
-    def it(fact, _fb)
+    # Make every next check go to the real one, since the transaction is over
+    # and a fact inserted in it may still be written to.
+    def finish
+      @finished = true
+    end
+
+    def it(fact, fb)
+      return @after.it(fact, fb) if @finished
       return if @uid.nil?
       a = fact[@uid]
       return if a.nil?

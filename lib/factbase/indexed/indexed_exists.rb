@@ -3,6 +3,8 @@
 # SPDX-FileCopyrightText: Copyright (c) 2024-2026 Yegor Bugayenko
 # SPDX-License-Identifier: MIT
 
+require_relative '../../factbase'
+
 # Indexed term 'exists'.
 # The @idx[key] structure:
 # {
@@ -16,7 +18,9 @@ class Factbase::IndexedExists
   end
 
   def predict(maps, _fb, _params)
-    operand = @term.operands.first.to_s
+    operand = @term.operands.first
+    return unless operand.is_a?(Symbol)
+    operand = operand.to_s
     return if operand.start_with?('$')
     key = [maps.object_id, operand, @term.op]
     @idx[key] = { facts: [], count: 0 } if @idx[key].nil?
@@ -34,7 +38,8 @@ class Factbase::IndexedExists
     end
     return unless entry[:count] < facts.size
     facts[entry[:count]..].each do |m|
-      entry[:facts] << m unless m[operand].nil?
+      v = m[operand]
+      entry[:facts] << m unless v.nil? || (v.is_a?(Array) && v.empty?)
     end
     entry[:count] = facts.size
   end
