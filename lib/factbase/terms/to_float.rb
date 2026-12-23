@@ -18,7 +18,7 @@ class Factbase::ToFloat < Factbase::TermBase
   # @param [Factbase::Fact] fact The fact
   # @param [Array<Hash>] maps All maps available
   # @param [Factbase] fb Factbase to use for sub-queries
-  # @return [Float] Float representation of the value
+  # @return [Float, nil] Float representation of the value, or NIL if the operand is absent
   def evaluate(fact, maps, fb)
     assert_args(1)
     vv = _values(0, fact, maps, fb)
@@ -30,6 +30,7 @@ class Factbase::ToFloat < Factbase::TermBase
 
   def to_float(value)
     return Float(value) if value.is_a?(Time)
+    raise(ArgumentError, 'underscores are not allowed') if value.to_s.include?('_')
     Float(value.to_s)
   rescue ArgumentError, TypeError => e
     raise(RuntimeError, "Cannot convert '#{value}' to Float in (to_float ...): #{e.message}")
