@@ -13,6 +13,16 @@ require_relative '../../test__helper'
 # Copyright:: Copyright (c) 2024-2026 Yegor Bugayenko
 # License:: MIT
 class TestCachedFactbase < Factbase::Test
+  def test_preserves_the_decorator_inside_a_transaction
+    fb = Factbase::CachedFactbase.new(Factbase.new)
+    fb.txn do |txn|
+      assert_instance_of(Factbase::CachedFactbase, txn)
+      txn.insert.x = 42
+      assert_equal([42], txn.query('(always)').map(&:x))
+    end
+    assert_equal([42], fb.query('(always)').map(&:x))
+  end
+
   def test_inserts_and_queries
     fb = Factbase::CachedFactbase.new(Factbase.new)
     f = fb.insert
@@ -148,6 +158,26 @@ class TestCachedFactbase < Factbase::Test
     end
     assert_equal(1, fb.size)
     assert_equal(['kept'], fb.query('(exists foo)').each.to_a.map(&:foo))
+  end
+
+  def test_keeps_the_cache_after_a_txn_that_changes_nothing
+    cache = {}
+    fb = Factbase::CachedFactbase.new(Factbase.new, cache)
+    fb.insert.foo = 1
+    fb.query('(exists foo)').each.to_a
+    refute_empty(cache)
+    assert_equal(
+      cache.dup.tap { fb.txn { |fbt| fbt.query('(eq foo 1)').each.to_a } }, cache,
+      'a read-only txn dropped the cache'
+    )
+  end
+
+  def test_query_after_txn_sees_modified_facts
+    fb = Factbase::CachedFactbase.new(Factbase.new)
+    fb.insert.foo = 1
+    assert_empty(fb.query('(exists bar)').each.to_a)
+    fb.txn { |fbt| fbt.query('(eq foo 1)').each { |f| f.bar = 2 } }
+    assert_equal([2], fb.query('(exists bar)').each.map(&:bar))
   end
 
   def test_reads_a_property_named_like_a_kernel_method
