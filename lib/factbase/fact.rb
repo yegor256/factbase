@@ -19,8 +19,8 @@ require_relative '../factbase'
 #  f = Factbase::Fact.new({ 'foo' => [42, 256, 'Hello, world!'] })
 #  assert_equal(42, f.foo)
 #
-# A fact is basically a key/value hash map, where values are non-empty
-# sets of values.
+# A fact maps property names to non-empty lists of values.
+# Assignment appends a value, preserving order and duplicates.
 #
 # It is NOT thread-safe!
 #
@@ -46,6 +46,12 @@ class Factbase::Fact
     @map.keys
   end
 
+  # Original map behind this fact, for identifying query selections.
+  def _source
+    map = @map.respond_to?(:_source) ? @map._source : @map
+    map.instance_variable_get(:@factbase_source_map) || map
+  end
+
   others do |*args|
     k = args[0].to_s
     if k.end_with?('=')
@@ -68,7 +74,11 @@ class Factbase::Fact
       nil
     elsif k == '[]'
       vv = @map[args[1].to_s]
-      vv.is_a?(Array) ? vv.dup : vv
+      if vv.is_a?(Array)
+        vv.map { |x| x.is_a?(String) ? -x : x }
+      else
+        vv
+      end
     else
       v = @map[k]
       if v.nil?
