@@ -63,6 +63,19 @@ class TestLazyTaped < Factbase::Test
     assert_equal([tape.to_a.first.object_id], tape.added)
   end
 
+  def test_finds_the_staged_map_after_repacking_a_selection
+    maps = [{ 'x' => [1] }, { 'x' => [2] }]
+    tape = Factbase::LazyTaped.new(maps)
+    view = tape.repack(maps).repack([maps.last])
+    refute_predicate(tape, :copied?)
+    view.each.first['x'] << 3
+    staged = view.find_by_object_id(tape.added.fetch(0))
+    assert_same(tape.to_a.last, staged)
+    assert_equal([2, 3], staged.fetch('x'))
+    assert_equal([2], maps.last.fetch('x'))
+    assert_nil(view.find_by_object_id(tape.to_a.first.object_id))
+  end
+
   def test_keeps_a_repacked_mutable_array_off_the_original_maps
     maps = [{ 'x' => [1] }]
     tape = Factbase::LazyTaped.new(maps)
