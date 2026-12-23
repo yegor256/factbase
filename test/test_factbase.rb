@@ -186,6 +186,15 @@ class TestFactbase < Factbase::Test
     assert_equal(1, fb.txn { |fbt| fbt.query('(always)').each.to_a[0].zzz = 33 }.to_i)
   end
 
+  def test_tells_inserted_facts_from_modified_ones_in_txn_churn
+    fb = Factbase.new
+    fb.insert.foo = 1
+    inserted = fb.txn { |fbt| fbt.insert.bar = 2 }
+    assert_equal([1, 0, 0], [inserted.inserted, inserted.deleted, inserted.added], inserted.to_s)
+    modified = fb.txn { |fbt| fbt.query('(eq foo 1)').each { |f| f.baz = 3 } }
+    assert_equal([0, 0, 1], [modified.inserted, modified.deleted, modified.added], modified.to_s)
+  end
+
   def test_appends_in_txn
     fb = Factbase.new
     fb.insert.foo = 443
@@ -326,6 +335,18 @@ class TestFactbase < Factbase::Test
       fbt.query('(always)').each.to_a.first.bar = 2
     end
     assert_equal(1, fb.query('(eq foo 1)').each.to_a.size)
+  end
+
+  def test_reports_no_churn_for_a_fact_inserted_and_deleted_in_txn
+    fb = Factbase.new
+    fb.insert.a = 1
+    churn =
+      fb.txn do |fbt|
+        fbt.insert.tmp = 1
+        fbt.query('(exists tmp)').delete!
+      end
+    assert_predicate(churn, :zero?, churn.to_s)
+    assert_equal(1, fb.size)
   end
 
   def test_keeps_order_when_modifying_a_fact_in_txn
@@ -580,6 +601,14 @@ class TestFactbase < Factbase::Test
     end
   end
 
+  def test_import_of_a_marshal_with_an_oversized_table
+    assert_includes(
+      assert_raises(StandardError) do
+        Factbase.new.import("\x04\b{\xfc\x00\x00\x00\x40".b)
+      end.message, 'The input is not a valid factbase'
+    )
+  end
+
   def test_import_rejects_a_valid_marshal_with_the_wrong_shape
     assert_includes(
       assert_raises(StandardError) do
@@ -646,5 +675,15 @@ class TestFactbase < Factbase::Test
     fb.import(other.export)
     assert_equal(2, q.each.to_a.size, 'a query built before import must see the imported facts, as it sees an insert')
     assert_equal(2, fb.size)
+  end
+
+  def test_does_not_load_a_file_again_on_insert_and_query
+    fb = Factbase.new
+    t = fb.to_term('(always)')
+    fb.insert
+    fb.query(t)
+    fb.define_singleton_method(:require_relative) { |f| raise(RuntimeError, "#{f} is loaded again") }
+    fb.insert
+    assert_equal(2, fb.query(t).each.to_a.size)
   end
 end
