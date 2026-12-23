@@ -14,6 +14,16 @@ require_relative '../../lib/factbase/logged'
 # Copyright:: Copyright (c) 2024-2026 Yegor Bugayenko
 # License:: MIT
 class TestLogged < Factbase::Test
+  def test_preserves_the_decorator_inside_a_transaction
+    fb = Factbase::Logged.new(Factbase.new, Loog::NULL)
+    fb.txn do |txn|
+      assert_instance_of(Factbase::Logged, txn)
+      txn.insert.x = 42
+      assert_equal([42], txn.query('(always)').map(&:x))
+    end
+    assert_equal([42], fb.query('(always)').map(&:x))
+  end
+
   # A log that keeps the level of every message, unlike Loog::Buffer.
   class Recorder
     attr_reader :lines
@@ -52,6 +62,18 @@ class TestLogged < Factbase::Test
     fb.insert.bar = 42
     assert_equal(1, fb.query('(agg (exists bar) (count))').one)
     assert_equal([42], fb.query('(agg (exists bar) (first bar))').one)
+  end
+
+  def test_logs_parameters_for_hits_and_misses_from_one
+    log = Loog::Buffer.new
+    fb = Factbase::Logged.new(Factbase.new, log)
+    fb.insert.foo = 42
+    term = '(agg (eq foo $wanted) (first foo))'
+    query = fb.query(term)
+    assert_equal([42], query.one(fb, wanted: [42]))
+    assert_nil(query.one(fb, wanted: [7]))
+    assert_includes(log.to_s, "Found [42] (Array) by '#{term}' with {wanted=[42]}")
+    assert_includes(log.to_s, "Nothing found by '#{term}' with {wanted=[7]}")
   end
 
   def test_shortens_the_value_found_by_one
