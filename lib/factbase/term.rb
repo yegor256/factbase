@@ -173,9 +173,17 @@ class Factbase::Term < Factbase::TermBase
   end
 
   # Isolate operands and terms instances.
+  #
+  # A +defn+ instance keeps its own state, because it remembers the
+  # definition it owns, which must survive from one enumeration to the next.
   def isolated!
     @operands = @operands.map { |o| o.is_a?(Factbase::Term) ? o.isolated : o }
-    @terms = TERMS.to_h { |name, klass| [name, klass.new(@operands).tap { |term| term.name = name }] }
+    @terms =
+      TERMS.to_h do |name, klass|
+        kept = @terms[name]
+        kept = klass.new(@operands).tap { |term| term.name = name } unless kept.is_a?(Factbase::Defn)
+        [name, kept]
+      end
   end
 
   # Extend it with the module.
