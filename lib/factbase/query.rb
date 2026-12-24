@@ -123,8 +123,8 @@ class Factbase::Query
       break unless inner.is_a?(Factbase::Term)
       selector = inner
     end
-    planner = !selector.equal?(@term) && %i[head sorted inverted].include?(selector.op) ? selector : @term
-    planner.predict(@maps, fb, Factbase::Tee.new({}, params))
+    selector = @term if !selector.equal?(@term) && !%i[head sorted inverted].include?(selector.op)
+    selector.predict(@maps, fb, Factbase::Tee.new({}, params))
   end
 
   # Make sure that the factbase is not a +Hash+ of query parameters.
