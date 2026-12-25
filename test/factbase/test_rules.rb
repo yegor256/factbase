@@ -303,6 +303,20 @@ class TestRules < Factbase::Test
     )
   end
 
+  def test_an_array_condition_does_not_reach_a_later_assertion_while_reporting_failure
+    row = Factbase::Rules.new(Factbase.new, '(and (either active false) (assert "unreachable" (never)))').insert
+    reason = assert_raises(ArgumentError) { row.active = false }.message
+    assert_includes(reason, "doesn't match the (either active false) of")
+    refute_includes(reason, 'unreachable')
+    assert_nil(row['active'])
+  end
+
+  def test_a_computed_value_is_not_assigned_twice_while_reporting_failure
+    row = Factbase::Rules.new(Factbase.new, '(and (as scratch 1) (one scratch) (exists approval))').insert
+    assert_includes(assert_raises(ArgumentError) { row.issue = 17 }.message, "doesn't match the (exists approval) of")
+    assert_nil(row['scratch'])
+  end
+
   def test_error_message_names_failed_part_of_long_conjunction
     f = Factbase::Rules.new(
       Factbase.new,
