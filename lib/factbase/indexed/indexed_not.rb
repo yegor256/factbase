@@ -17,7 +17,7 @@ class Factbase::IndexedNot
     return unless _exact?(sub)
     key = [maps.object_id, sub.to_s, @term.op]
     snap = snapshot(params)
-    entry = @idx[key]
+    entry = @idx.fetch(key, nil)
     if entry.nil? || entry[:params] != snap
       entry = { facts: nil, count: 0, yes_set: nil, params: snap }
       @idx[key] = entry

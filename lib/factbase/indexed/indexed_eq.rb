@@ -22,8 +22,7 @@ class Factbase::IndexedEq
     return unless first_operand.is_a?(Symbol) && _scalar?(second_operand)
     first_operand = first_operand.to_s
     key = [maps.object_id, first_operand, @term.op]
-    @idx[key] ||= { facts: {}, count: 0, pos: {}.compare_by_identity }
-    entry = @idx[key]
+    entry = @idx.fetch(key, nil) || (@idx[key] = { facts: {}, count: 0, pos: {}.compare_by_identity })
     _feed(maps.to_a, entry, first_operand)
     keys = _resolve(second_operand, params)
     matches = keys.flat_map { |k| entry[:facts][normalize(k)] || [] }

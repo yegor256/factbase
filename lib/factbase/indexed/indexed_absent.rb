@@ -15,8 +15,7 @@ class Factbase::IndexedAbsent
   def predict(maps, _fb, _params)
     prop = @term.operands[0].to_s
     key = [maps.object_id, prop, @term.op]
-    @idx[key] ||= { facts: [], count: 0 }
-    entry = @idx[key]
+    entry = @idx.fetch(key, nil) || (@idx[key] = { facts: [], count: 0 })
     _feed(maps.to_a, entry, prop)
     maps.respond_to?(:repack) ? maps.repack(entry[:facts]) : entry[:facts]
   end
