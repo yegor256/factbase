@@ -109,6 +109,20 @@ class TestFlatten < Factbase::Test
     )
   end
 
+  def test_preserves_individual_values_alongside_lists
+    early = Time.utc(2026, 1, 1, 0, 0, 59)
+    late = early + 1
+    maps = [
+      { 'time' => [late], 'done' => [true], 'score' => [0.5, 1.0] },
+      { 'time' => early, 'done' => false, 'score' => 0.75 }
+    ]
+    rows = Factbase::Flatten.new(maps, 'time').it
+    assert_equal([late], maps.first['time'])
+    assert_equal([early, late], rows.map { |row| row['time'] })
+    assert_equal([false, true], rows.map { |row| row['done'] })
+    assert_equal([0.75, [0.5, 1.0]], rows.map { |row| row['score'] })
+  end
+
   def test_sorts_times_that_differ_only_in_nanoseconds
     late = Time.at(1_800_000_000, 20, :nanosecond)
     early = Time.at(1_800_000_000, 10, :nanosecond)
