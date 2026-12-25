@@ -73,7 +73,7 @@ class Factbase::ToXML
   # @param [Object] val The value
   def put(xml, name, val)
     txt = val.is_a?(String) ? unicode(val) : val
-    if txt.is_a?(String) && (!txt.valid_encoding? || txt.match?(BAD))
+    if txt.is_a?(String) && (txt.encoding == Encoding::BINARY || !txt.valid_encoding? || txt.match?(BAD))
       xml.__send__(name, [txt].pack('m0'), t: 'B')
     else
       xml.__send__(name, to_str(txt), t: type_of(txt))
@@ -81,11 +81,14 @@ class Factbase::ToXML
   end
 
   # Convert a string to UTF-8, reading the bytes of a binary one as UTF-8.
+  # Preserve a byte with no Unicode mapping as binary data.
   # @param [String] val The string
   # @return [String] The string in UTF-8, maybe with invalid bytes
   def unicode(val)
     return val.dup.force_encoding(Encoding::UTF_8) if val.encoding == Encoding::BINARY
     val.encode(Encoding::UTF_8)
+  rescue Encoding::UndefinedConversionError
+    val.b
   rescue EncodingError
     val.dup.force_encoding(Encoding::UTF_8)
   end

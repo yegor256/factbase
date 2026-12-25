@@ -140,6 +140,21 @@ class TestToXML < Factbase::Test
     end
   end
 
+  def test_keeps_unmappable_bytes_that_happen_to_spell_a_utf8_character
+    fb = Factbase.new
+    row = fb.insert
+    raw = (+"\xC3\x81").force_encoding('Windows-1252')
+    assert_predicate(raw, :valid_encoding?)
+    row.label = raw
+    row.label = raw.b
+    row.label = 'café'.encode('Windows-1252')
+    nodes = Nokogiri::XML.parse(Factbase::ToXML.new(fb).xml, &:strict).xpath('/fb/f/label/v')
+    assert_equal(%w[B S S], nodes.map { |node| node['t'] })
+    assert_equal(raw.b, nodes.first.text.unpack1('m0'))
+    assert_equal('Á', nodes[1].text)
+    assert_equal('café', nodes[2].text)
+  end
+
   def test_custom_sorter
     fb = Factbase.new
     f = fb.insert
