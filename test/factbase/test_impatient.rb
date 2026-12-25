@@ -6,6 +6,7 @@
 require 'benchmark'
 require_relative '../../lib/factbase'
 require_relative '../../lib/factbase/impatient'
+require_relative '../../lib/factbase/logged'
 require_relative '../../lib/factbase/query'
 
 require_relative '../test__helper'
@@ -109,6 +110,19 @@ class TestImpatient < Factbase::Test
     fb.insert.bar = 42
     assert_equal(1, fb.query('(agg (exists bar) (count))').one)
     assert_equal([42], fb.query('(agg (exists bar) (first bar))').one)
+  end
+
+  def test_propagates_a_timeout_from_the_logger
+    sink = Object.new
+    failure = Timeout::Error.new('log transport timed out')
+    sink.define_singleton_method(:debug) { |_message| raise(failure) }
+    origin = Factbase.new
+    origin.insert.units = 4
+    fb = Factbase::Impatient.new(Factbase::Logged.new(origin, sink), timeout: 60)
+    assert_same(failure, assert_raises(Timeout::Error) { fb.query('(sum units)').one })
+    assert_same(failure, assert_raises(Timeout::Error) { fb.query('(always)').count })
+    assert_same(failure, assert_raises(Timeout::Error) { fb.query('(never)').delete! })
+    assert_equal(1, origin.size)
   end
 
   def test_query_one_timeout
