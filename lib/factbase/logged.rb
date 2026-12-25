@@ -171,13 +171,22 @@ class Factbase::Logged
       return to_enum(__method__, fb, params) unless block_given?
       mono = Process.clock_gettime(Factbase::Logged::MONO)
       r = nil
+      yielded = 0
       qry = @fb.query(@term, @maps)
       tail =
         Factbase::Logged.elapsed do
           r =
             qry.each(fb, params) do |f|
+              yielded += 1
               yield(Factbase::Logged::Fact.new(f, tube: @tube))
             end
+        rescue StandardError
+          failed = true
+          raise
+        ensure
+          if !failed && r.nil? && yielded.positive?
+            @tube.say(mono, "Stopped after #{yielded} fact(s) by #{describe(@termtext, params)}")
+          end
         end
       unless r.is_a?(Integer)
         raise(StandardError, ".query(#{@termtext.inspect}).each() of #{qry.class} returned #{r.class}")

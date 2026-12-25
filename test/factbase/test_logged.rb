@@ -14,6 +14,23 @@ require_relative '../../lib/factbase/logged'
 # Copyright:: Copyright (c) 2024-2026 Yegor Bugayenko
 # License:: MIT
 class TestLogged < Factbase::Test
+  def test_keeps_a_trace_when_the_caller_stops_after_the_first_match
+    plain = Factbase.new
+    [17, 18].each { |id| plain.insert.issue = id }
+    log = Recorder.new
+    query = Factbase::Logged.new(plain, log).query('(exists issue)')
+    assert_equal(17, query.each.first.issue)
+    assert_equal(:enough, query.each { |row| break :enough if row.issue == 18 })
+    assert_equal(2, log.lines.size)
+    assert_includes(log.lines.first.last, 'Stopped after 1 fact(s) by (exists issue)')
+    assert_includes(log.lines.last.last, 'Stopped after 2 fact(s) by (exists issue)')
+    assert_equal(2, query.count)
+    assert_equal(3, log.lines.size)
+    assert_includes(log.lines.last.last, 'Found 2/2 fact(s)')
+    assert_raises(ArgumentError) { query.each { |row| raise(ArgumentError, 'bad result') if row.issue == 17 } }
+    assert_equal(2, log.lines.count { |_, line| line.include?('Stopped after') })
+  end
+
   def test_preserves_the_decorator_inside_a_transaction
     fb = Factbase::Logged.new(Factbase.new, Loog::NULL)
     fb.txn do |txn|
