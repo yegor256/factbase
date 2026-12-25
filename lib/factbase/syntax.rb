@@ -79,6 +79,7 @@ class Factbase::Syntax
     at += 1
     op = tokens[at]
     raise(StandardError, 'No token found') if op == :')'
+    raise(ArgumentError, "Expected an operator name at ##{at}, got #{op.inspect}") unless op.is_a?(Symbol) && op != :'('
     operands = []
     at += 1
     loop do

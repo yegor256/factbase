@@ -11,6 +11,16 @@ require_relative '../test__helper'
 # Copyright:: Copyright (c) 2024-2026 Yegor Bugayenko
 # License:: MIT
 class TestSyntax < Factbase::Test
+  def test_rejects_literal_operators_before_their_spelling_changes
+    ['("eq" price 5)', "(and ('eq' price 5) (always))", '(123 price)', '(false price)'].each do |query|
+      assert_raises(Factbase::Syntax::Broken, query) { Factbase::Syntax.new(query).to_term }
+    end
+  end
+
+  def test_keeps_custom_operators_and_quoted_operands
+    assert_equal("(custom 'eq' 5)", Factbase::Syntax.new('(custom "eq" 5)').to_term.to_s)
+  end
+
   def test_matches_properties_named_like_delimiter_tokens
     fb = Factbase.new
     f = fb.insert
