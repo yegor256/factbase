@@ -93,8 +93,7 @@ class Factbase::TermBase
   # @param [Factbase] fb Factbase to use for sub-queries
   # @return [Object|nil] The value of the property, or of the nested term
   def _operand(pos, fact, maps, fb)
-    o = @operands[pos]
-    if o.is_a?(Factbase::Term) || o.is_a?(Factbase::TermBase)
+    if @operands[pos].is_a?(Factbase::TermBase)
       _values(pos, fact, maps, fb)
     else
       _by_symbol(pos, fact)
