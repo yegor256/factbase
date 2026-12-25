@@ -128,6 +128,20 @@ class Factbase::LazyTaped
     _join(other, &:|)
   end
 
+  # Repeated inputs have different staged copies but share one source ID.
+  # Group those copies in input order, retaining a nil for each deletion.
+  def revisions
+    return if @copies.size == @sources.size || @deleted.empty?
+    live = {}.compare_by_identity
+    @staged.each { |copy| live[copy] = copy }
+    rows = {}.compare_by_identity
+    @sources.each do |copy, source|
+      next if source.equal?(copy)
+      (rows[source] ||= []) << live[copy]
+    end
+    rows
+  end
+
   def ensure_copied!
     return if copied?
     @staged = @origin.map do |o|

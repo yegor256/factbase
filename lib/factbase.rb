@@ -196,6 +196,8 @@ class Factbase
       return churn
     end
     done = true
+    revisions = taped.revisions
+    return replay(taped, revisions, churn) if revisions
     seen = {}.compare_by_identity
     garbage = {}.compare_by_identity
     taped.deleted.each do |oid|
@@ -295,6 +297,31 @@ class Factbase
   end
 
   private
+
+  # Apply a journal with repeated source IDs by occurrence. Keep untouched
+  # references in place and append only inserts that survived the transaction.
+  def replay(taped, revisions, churn)
+    changes = taped.added.to_set
+    @maps.map! do |source|
+      copies = revisions[source]
+      next source if copies.nil? || copies.empty?
+      copy = copies.shift
+      if copy.nil?
+        churn.append(0, 1, 0)
+        next
+      end
+      next source unless changes.include?(copy.object_id)
+      churn.append(0, 0, 1)
+      copy
+    end
+    @maps.compact!
+    taped.to_a.each do |copy|
+      next unless taped.source_of(copy).equal?(copy)
+      @maps << copy
+      churn.append(1, 0, 0)
+    end
+    churn
+  end
 
   # Normalize Symbol property keys without changing the caller's maps.
   # @param [Array<Hash>, Object] maps Maps or a transaction collection
