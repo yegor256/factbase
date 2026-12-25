@@ -195,6 +195,7 @@ class Factbase
       done = true
       return churn
     end
+    canonicalize(taped)
     done = true
     seen = {}.compare_by_identity
     garbage = {}.compare_by_identity
@@ -313,5 +314,15 @@ class Factbase
         normalized[name] = values
       end
     end
+  end
+
+  # Check the entire batch before replaying any insert, update or deletion.
+  # Preserve the identity of staged maps used by the journal.
+  # @param [Factbase::LazyTaped] taped Pending transaction
+  def canonicalize(taped)
+    ids = taped.added.to_set
+    return if ids.empty?
+    rows = taped.to_a.select { |map| ids.include?(map.object_id) && map.each_key.any?(Symbol) }
+    normalize(rows).each_with_index { |map, i| rows[i].replace(map) }
   end
 end
