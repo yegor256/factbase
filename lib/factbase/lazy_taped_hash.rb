@@ -45,6 +45,25 @@ class Factbase::LazyTaped
       current_map
     end
 
+    # Register a lookup table before handing the map to a caller. Its arrays
+    # report writes to the same recorder as the map itself.
+    def watch(table)
+      @added = Invalidating.new(@added, table)
+    end
+
+    # Forward each recorded write, including repeated writes to the same row.
+    class Invalidating
+      def initialize(added, table)
+        @added = added
+        @table = table
+      end
+
+      def append(id)
+        @table.clear
+        @added.append(id)
+      end
+    end
+
     def keys
       current_map.keys
     end
