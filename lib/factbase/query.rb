@@ -26,7 +26,8 @@ class Factbase::Query
   # @param [Array<Hash>] maps Array of facts to start with
   # @param [String|Factbase::Term] term The query term
   # @param [Factbase] fb The factbase
-  def initialize(maps, term, fb)
+  def initialize(maps, term, fb, &scope)
+    @scope = scope
     @maps = maps
     @term = term.is_a?(String) ? Factbase::Syntax.new(term).to_term : term
     @fb = fb
@@ -49,13 +50,13 @@ class Factbase::Query
     @term.forget
     yielded = 0
     params = params.transform_keys(&:to_s) if params.is_a?(Hash)
-    maybe = @term.predict(@maps, fb, Factbase::Tee.new({}, params))
-    maybe ||= @maps unless maybe.equal?(@maps)
+    maps = selection
+    maybe = @term.predict(maps, fb, Factbase::Tee.new({}, params)) || maps
     maybe.each do |m|
       extras = {}
       f = Factbase::Fact.new(m)
       f = Factbase::Tee.new(f, params)
-      r = @term.evaluate(Factbase::Accum.new(f, extras, false), @maps, fb)
+      r = @term.evaluate(Factbase::Accum.new(f, extras, false), maps, fb)
       unless r.is_a?(TrueClass) || r.is_a?(FalseClass)
         raise(ArgumentError, "Unexpected evaluation result of type #{r.class}, must be Boolean at #{@term}")
       end
@@ -74,7 +75,7 @@ class Factbase::Query
     fb = factbase(fb)
     @term.forget
     params = params.transform_keys(&:to_s) if params.is_a?(Hash)
-    r = @term.evaluate(Factbase::Tee.new(Factbase::Fact.new({}), params), @maps, fb)
+    r = @term.evaluate(Factbase::Tee.new(Factbase::Fact.new({}), params), selection, fb)
     unless %w[String Integer Float TrueClass FalseClass Time Array NilClass].include?(r.class.to_s)
       raise(StandardError, "Incorrect type #{r.class} returned by #{@term}")
     end
@@ -112,6 +113,10 @@ class Factbase::Query
   end
 
   private
+
+  def selection
+    @scope ? @scope.call : @maps
+  end
 
   # Make sure that the factbase is not a +Hash+ of query parameters.
   # @param [Factbase] fb The factbase

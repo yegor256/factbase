@@ -149,7 +149,7 @@ class Factbase
     end
     maps ||= @maps
     require_relative('factbase/query') unless defined?(Factbase::Query)
-    Factbase::Query.new(maps, term, self)
+    Factbase::Query.new(maps, term, self) { maps.equal?(@maps) ? maps : normalize(maps) }
   end
 
   # Convert a query to a term.
