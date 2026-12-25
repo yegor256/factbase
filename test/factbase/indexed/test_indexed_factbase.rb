@@ -429,6 +429,30 @@ class TestIndexedFactbase < Factbase::Test
     fb.txn { |fbt| assert_equal(total, fbt.query(q).each.to_a.size) }
   end
 
+  def test_indexing_single_values_with_lists
+    plain =
+      Factbase.new(
+        [
+          { 'id' => [1], 'units' => 4, 'ready' => false },
+          { 'id' => [2], 'units' => [4, 9], 'ready' => [true] },
+          { 'id' => [3], 'units' => 5.5 },
+          { 'id' => [4] }
+        ]
+      )
+    indexed = Factbase::IndexedFactbase.new(plain)
+    queries = [
+      '(one units)', '(one ready)', '(eq units 4)', '(eq ready $flag)', '(and (eq units 4) (eq ready $flag))',
+      '(gt units 4)', '(gte units 4)', '(lt units 5)', '(lte units 5)'
+    ]
+    queries.each do |query|
+      expected = plain.query(query).each(plain, flag: false).map(&:id)
+      2.times do
+        assert_equal(expected, indexed.query(query).each(indexed, flag: false).map(&:id), query)
+      end
+    end
+    assert_equal(4, plain.each.first['units'])
+  end
+
   def test_term_one_keeps_duplicates
     fb = Factbase.new
     fb.insert.scope = 10

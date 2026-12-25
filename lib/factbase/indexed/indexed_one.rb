@@ -4,9 +4,12 @@
 # SPDX-License-Identifier: MIT
 
 require_relative '../../factbase'
+require_relative 'indexed_values'
 
 # Indexed term 'one'.
 class Factbase::IndexedOne
+  include Factbase::IndexedValues
+
   def initialize(term, idx)
     @term = term
     @idx = idx
@@ -33,7 +36,7 @@ class Factbase::IndexedOne
     end
     return unless entry[:count] < facts.size
     facts[entry[:count]..].each do |f|
-      entry[:facts] << f if !f[prop].nil? && f[prop].size == 1
+      entry[:facts] << f if column(f[prop]).size == 1
     end
     entry[:count] = facts.size
   end

@@ -4,6 +4,7 @@
 # SPDX-License-Identifier: MIT
 
 require_relative '../../factbase'
+require_relative 'indexed_values'
 
 # Indexed term 'eq' that uses the hash-based inverted index for fast equality lookups.
 #
@@ -11,6 +12,8 @@ require_relative '../../factbase'
 # Copyright:: Copyright (c) 2024-2026 Yegor Bugayenko
 # License:: MIT
 class Factbase::IndexedEq
+  include Factbase::IndexedValues
+
   def initialize(term, idx)
     @term = term
     @idx = idx
@@ -61,7 +64,7 @@ class Factbase::IndexedEq
     facts[from..].each_with_index do |m, i|
       entry[:pos][m] = from + i
       seen = Set.new
-      m[operand]&.each do |v|
+      column(m[operand]).each do |v|
         key = normalize(v)
         next unless seen.add?(key)
         entry[:facts][key] ||= []

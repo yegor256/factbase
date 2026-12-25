@@ -4,9 +4,12 @@
 # SPDX-License-Identifier: MIT
 
 require_relative '../../factbase'
+require_relative 'indexed_values'
 
 # Indexed term 'and'.
 class Factbase::IndexedAnd
+  include Factbase::IndexedValues
+
   def initialize(term, idx)
     @term = term
     @idx = idx
@@ -95,7 +98,7 @@ class Factbase::IndexedAnd
   end
 
   def _all_tuples(fact, props)
-    values = props.map { |p| fact[p.to_s] || [] }
+    values = props.map { |p| column(fact[p.to_s]) }
     return [] if values.any?(&:empty?)
     values[0].product(*values[1..])
   end
