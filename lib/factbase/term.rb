@@ -95,7 +95,7 @@ class Factbase::Term < Factbase::TermBase
   # enclosing terms, in order to keep the original message readable.
   class Wrapped < RuntimeError; end
 
-  attr_reader :op, :operands
+  attr_reader :op
 
   TERMS = {
     unique: Factbase::Unique,

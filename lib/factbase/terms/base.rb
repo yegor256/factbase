@@ -10,6 +10,8 @@ require_relative '../../factbase'
 # Copyright:: Copyright (c) 2024-2026 Yegor Bugayenko
 # License:: MIT
 class Factbase::TermBase
+  attr_reader :operands
+
   TYPES = [Float, Integer, String, Time, TrueClass, FalseClass].freeze
 
   # Set the name the user used for this term and its implementation helpers.
