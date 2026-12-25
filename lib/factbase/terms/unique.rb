@@ -18,6 +18,7 @@ class Factbase::Unique < Factbase::TermBase
   # Forget the tuples seen while earlier facts were evaluated.
   # @return [Set] The tuples left, none of them
   def forget
+    super
     @seen.clear
   end
 

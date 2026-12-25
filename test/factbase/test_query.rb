@@ -23,6 +23,26 @@ require_relative '../../lib/factbase/tallied'
 # Copyright:: Copyright (c) 2024-2026 Yegor Bugayenko
 # License:: MIT
 class TestQuery < Factbase::Test
+  def test_forgets_uniqueness_inside_concrete_operators_between_runs
+    fb = Factbase.new
+    [1, 1, 2].each { |n| fb.insert.item = n }
+    [
+      Factbase::And.new([fb.to_term('(unique item)')]),
+      Factbase::Eq.new([Factbase::Unique.new([:item]), true])
+    ].each do |filter|
+      query = fb.query(Factbase::Term.new(:and, [filter]))
+      2.times { assert_equal([1, 2], query.map(&:item), filter.class.to_s) }
+    end
+    assert_equal([1, 1, 2], fb.query('(always)').map(&:item))
+  end
+
+  def test_resets_the_inner_and_outer_unique
+    fb = Factbase.new
+    [1, 1, 2].each { |n| fb.insert.item = n }
+    query = fb.query('(unique (unique item))')
+    2.times { assert_equal([1, 1], query.map(&:item)) }
+  end
+
   def test_deletes_selected_facts_with_computed_properties
     [
       ['(head 1 (and (always) (as y (plus x 10))))', [2]],

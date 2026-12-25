@@ -196,8 +196,8 @@ class Factbase::Term < Factbase::TermBase
   # Forget what was remembered while earlier facts were evaluated.
   # @return [Array] The operands
   def forget
-    @terms[@op].forget if @terms.key?(@op)
-    @operands.each { |o| o.forget if o.is_a?(Factbase::TermBase) }
+    @terms.key?(@op) ? @terms[@op].forget : super
+    @operands
   end
 
   # Evaluate term on a fact

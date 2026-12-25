@@ -25,8 +25,17 @@ class Factbase::TermBase
 
   # Forget what was remembered while earlier facts were evaluated.
   #
-  # A term that remembers nothing has nothing to forget.
-  def forget; end
+  # Concrete terms own either their operands or a helper that evaluates them.
+  def forget
+    if defined?(@operands)
+      @operands.each { |o| o.forget if o.is_a?(Factbase::TermBase) }
+    else
+      instance_variables.each do |variable|
+        helper = instance_variable_get(variable)
+        helper.forget if helper.is_a?(Factbase::TermBase)
+      end
+    end
+  end
 
   # Turns it into a string.
   # @return [String] A copy of the term text
