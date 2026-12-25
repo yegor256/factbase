@@ -16,6 +16,17 @@ require_relative '../../test__helper'
 # Copyright:: Copyright (c) 2024-2026 Yegor Bugayenko
 # License:: MIT
 class TestIndexedFactbase < Factbase::Test
+  def test_queries_after_update
+    origin = Factbase.new
+    fb = Factbase::IndexedFactbase.new(origin)
+    fb.insert.foo = 42
+    fb.query('(exists foo)').each do |f|
+      f.bar = 33
+    end
+    refute_empty(origin.query('(exists bar)').each.to_a)
+    refute_empty(fb.query('(exists bar)').each.to_a)
+  end
+
   def test_transaction_queries_notice_writes_through_an_enumerated_map
     [
       Factbase.new,
@@ -48,17 +59,6 @@ class TestIndexedFactbase < Factbase::Test
       end
       assert_equal([17, 31], fb.query('(always)').first['tag'])
     end
-  end
-
-  def test_queries_after_update
-    origin = Factbase.new
-    fb = Factbase::IndexedFactbase.new(origin)
-    fb.insert.foo = 42
-    fb.query('(exists foo)').each do |f|
-      f.bar = 33
-    end
-    refute_empty(origin.query('(exists bar)').each.to_a)
-    refute_empty(fb.query('(exists bar)').each.to_a)
   end
 
   def test_queries_after_update_in_txn
