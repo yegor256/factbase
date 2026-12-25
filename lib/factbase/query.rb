@@ -30,6 +30,7 @@ class Factbase::Query
     @maps = maps
     @term = term.is_a?(String) ? Factbase::Syntax.new(term).to_term : term
     @fb = fb
+    @changes = fb.observer if fb.is_a?(Factbase)
   end
 
   # Print it as a string.
@@ -46,6 +47,7 @@ class Factbase::Query
   def each(fb = @fb, params = {})
     fb = factbase(fb)
     return to_enum(__method__, fb, params) unless block_given?
+    @changes&.read
     @term.forget
     yielded = 0
     params = params.transform_keys(&:to_s) if params.is_a?(Hash)
@@ -53,7 +55,7 @@ class Factbase::Query
     maybe ||= @maps unless maybe.equal?(@maps)
     maybe.each do |m|
       extras = {}
-      f = Factbase::Fact.new(m)
+      f = Factbase::Fact.new(m, @changes)
       f = Factbase::Tee.new(f, params)
       r = @term.evaluate(Factbase::Accum.new(f, extras, false), @maps, fb)
       unless r.is_a?(TrueClass) || r.is_a?(FalseClass)
@@ -72,6 +74,7 @@ class Factbase::Query
   # @return [String|Integer|Float|Time|Array|NilClass] The value evaluated
   def one(fb = @fb, params = {})
     fb = factbase(fb)
+    @changes&.read
     @term.forget
     params = params.transform_keys(&:to_s) if params.is_a?(Hash)
     r = @term.evaluate(Factbase::Tee.new(Factbase::Fact.new({}), params), @maps, fb)
@@ -92,6 +95,7 @@ class Factbase::Query
   # @param [Factbase] fb The factbase to delete from
   # @return [Integer] Total number of facts deleted
   def delete!(fb = @fb)
+    @changes&.read
     @term.forget
     deleted = 0
     maybe = (@term.predict(@maps, fb, Factbase::Tee.new({}, {})) || @maps).to_a.dup

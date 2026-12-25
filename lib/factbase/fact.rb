@@ -30,8 +30,10 @@ require_relative '../factbase'
 class Factbase::Fact
   # Ctor.
   # @param [Hash] map A map of key/value pairs
-  def initialize(map)
+  def initialize(map, changes = nil, generation = nil)
     @map = map
+    @changes = changes
+    @generation = generation
   end
 
   # Convert it to a string.
@@ -71,6 +73,7 @@ class Factbase::Fact
       v = -v if v.is_a?(String)
       @map[kk] = [] if @map[kk].nil?
       @map[kk] << v
+      @changes&.write(@generation)
       nil
     elsif k == '[]'
       vv = @map[args[1].to_s]

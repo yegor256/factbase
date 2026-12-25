@@ -93,7 +93,10 @@ class Factbase
   # Maps that already use String keys retain their original identity.
   def initialize(maps = [])
     @maps = normalize(maps)
+    @observer = Changes.new
   end
+
+  attr_reader :observer
 
   # Size, the total number of facts in the factbase.
   # @return [Integer] How many facts are in there
@@ -119,7 +122,7 @@ class Factbase
     map = {}
     @maps << map
     require_relative('factbase/fact') unless defined?(Factbase::Fact)
-    Factbase::Fact.new(map)
+    Factbase::Fact.new(map, @observer, @observer.generation)
   end
 
   # Create a query capable of iterating.
@@ -295,6 +298,31 @@ class Factbase
   end
 
   private
+
+  # Track successful writes through plain fact handles. A new row does
+  # not invalidate an index until a query could have observed the row.
+  class Changes
+    attr_reader :generation
+
+    def initialize
+      @generation = 0
+    end
+
+    def watch(index)
+      @indexes ||= ObjectSpace::WeakMap.new
+      @indexes[index] = true
+    end
+
+    def read
+      @generation += 1 if @indexes
+    end
+
+    def write(generation)
+      return if generation == @generation || @indexes.nil?
+      @indexes.each_key(&:clear)
+    end
+  end
+  private_constant :Changes
 
   # Normalize Symbol property keys without changing the caller's maps.
   # @param [Array<Hash>, Object] maps Maps or a transaction collection

@@ -30,6 +30,7 @@ class Factbase::IndexedFactbase
     raise(ArgumentError, 'Wrong type of index') unless idx.is_a?(Hash)
     @idx = idx
     @fresh = fresh
+    @origin.observer.watch(@idx) if @origin.is_a?(Factbase)
   end
 
   # Insert a new fact and return it.
