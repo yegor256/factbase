@@ -68,7 +68,8 @@ class Factbase::CachedQuery
     return @origin.one(fb, params) unless @cacheable
     key = "one: #{@origin} #{params}"
     @cache[key] = @origin.one(fb, params) unless @cache.key?(key)
-    @cache[key]
+    value = @cache[key]
+    value.is_a?(String) || value.is_a?(Time) ? value.dup : value
   end
 
   # Delete all facts that match the query.
