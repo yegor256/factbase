@@ -66,7 +66,9 @@ class Factbase::IndexedQuery
   # @param [Hash] params Optional params accessible in the query via the "$" symbol
   # @return [String|Integer|Float|Time|Array|NilClass] The value evaluated
   def one(fb = @fb, params = {})
-    @origin.one(fb, params).tap { @fresh.clear }
+    @origin.one(fb, params)
+  ensure
+    @fresh.clear
   end
 
   # Delete all facts that match the query.
