@@ -110,7 +110,7 @@ class Factbase::Rules
     others do |*args|
       k = args.first.to_s
       if k.end_with?('=')
-        probe = Factbase::Accum.new(@fact, {}, false)
+        probe = Factbase::Accum.new(Factbase::Fact.new(@fact._source), {}, false)
         probe.method_missing(*args)
         @check.it(probe, @fb)
       end
