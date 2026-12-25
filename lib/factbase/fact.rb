@@ -32,6 +32,7 @@ class Factbase::Fact
   # @param [Hash] map A map of key/value pairs
   def initialize(map)
     @map = map
+    @map = map.uncounted if defined?(Factbase::LazyTaped::LazyTapedHash) && map.is_a?(Factbase::LazyTaped::LazyTapedHash)
   end
 
   # Convert it to a string.
