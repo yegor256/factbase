@@ -15,6 +15,19 @@ require_relative '../test__helper'
 # Copyright:: Copyright (c) 2024-2026 Yegor Bugayenko
 # License:: MIT
 class TestRules < Factbase::Test
+  def test_does_not_commit_properties_computed_by_a_rule
+    fb = Factbase::Rules.new(Factbase.new, '(and (as total (plus amount 5)) (gt total 0))')
+    fb.insert.amount = 7
+    churn = fb.txn { |tx| tx.insert.amount = 9 }
+    assert_empty(fb.query('(exists total)').to_a)
+    assert_equal(1, churn.inserted)
+    assert_equal(0, churn.added)
+    assert_raises(ArgumentError) { fb.txn { |tx| tx.insert.amount = -10 } }
+    saved = Factbase.new
+    saved.import(fb.export)
+    assert_equal([{ 'amount' => [7] }, { 'amount' => [9] }], saved.each.to_a)
+  end
+
   def test_simple_checking
     fb = Factbase::Rules.new(Factbase.new, '(when (exists first) (exists second))')
     f1 = fb.insert
