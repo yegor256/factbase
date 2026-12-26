@@ -13,6 +13,40 @@ require_relative '../test__helper'
 # Copyright:: Copyright (c) 2024-2026 Yegor Bugayenko
 # License:: MIT
 class TestLazyTaped < Factbase::Test
+  def test_matches_rows_and_property_lists_by_value_in_a_transaction
+    fb = Factbase.new
+    fb.insert.status = 'queued'
+    row = { 'status' => ['queued'] }
+    fb.txn do |tx|
+      match = tx.each.find { |map| map == row }
+      refute_nil(match)
+      assert_equal(row, match)
+      assert_equal(match, tx.each.first)
+      list = match['status']
+      assert_equal(list, row['status'])
+      assert_equal(['queued'], list)
+      match['status'] << 'done'
+      refute_equal(row, match)
+      assert_equal(%w[queued done], list)
+    end
+    assert_equal(%w[queued done], fb.each.first['status'])
+  end
+
+  def test_comparing_a_row_to_a_subset_does_not_register_a_write
+    fb = Factbase.new
+    fact = fb.insert
+    fact.status = 'queued'
+    change =
+      fb.txn do |tx|
+        row = tx.each.first
+        assert_operator(row, :>=, { 'status' => ['queued'] })
+        assert_operator(row, :<=, { 'status' => ['queued'], 'id' => [4] })
+      end
+    assert_predicate(change, :zero?, change.to_s)
+    fact.id = 4
+    assert_equal([4], fb.each.first['id'])
+  end
+
   def test_copied_state
     t = Factbase::LazyTaped.new([{ 'foo' => [1] }])
     refute_predicate(t, :copied?)

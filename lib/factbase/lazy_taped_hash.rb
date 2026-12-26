@@ -45,6 +45,19 @@ class Factbase::LazyTaped
       current_map
     end
 
+    def ==(other)
+      current_map == (other.is_a?(LazyTapedHash) ? other._source : other)
+    end
+
+    # These comparisons end in '=' but do not assign anything.
+    def <=(other)
+      current_map <= other
+    end
+
+    def >=(other)
+      current_map >= other
+    end
+
     def keys
       current_map.keys
     end
