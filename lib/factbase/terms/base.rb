@@ -56,6 +56,21 @@ class Factbase::TermBase
 
   private
 
+  # Use one encoding when building text, leaving non-text bytes untouched.
+  # @param [Object] value A formatting operand
+  # @return [Object] UTF-8 text or the original operand
+  def printable(value)
+    return value unless value.is_a?(String)
+    return value if value.encoding == Encoding::UTF_8 || value.ascii_only?
+    if value.encoding == Encoding::BINARY
+      text = value.dup.force_encoding(Encoding::UTF_8)
+      return text.valid_encoding? ? text : value
+    end
+    value.encode(Encoding::UTF_8)
+  rescue EncodingError
+    value
+  end
+
   def assert_args(num)
     c = @operands.size
     name = @name || @op

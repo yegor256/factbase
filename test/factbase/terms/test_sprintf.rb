@@ -9,6 +9,16 @@ require_relative '../../../lib/factbase/terms/sprintf'
 require_relative '../../test__helper'
 
 class TestSprintf < Factbase::Test
+  def test_formats_encoded_text_without_converting_the_number
+    fb = Factbase.new
+    fmt = 'Réf: %s/%02d'.encode('UTF-16LE')
+    city = 'Zürich'.encode('ISO-8859-1')
+    assert_equal('Réf: Zürich/03', fb.query('(sprintf $fmt $city 3)').one(fb, fmt: fmt, city: city))
+    assert_equal('Réf: Zürich', fb.query('(sprintf "Réf: %s" $city)').one(fb, city: city))
+    assert_equal(Encoding::UTF_16LE, fmt.encoding)
+    assert_equal(Encoding::ISO_8859_1, city.encoding)
+  end
+
   def test_sprintf
     assert_equal('hi, Jeff!', Factbase::Sprintf.new(['hi, %s!', 'Jeff']).evaluate(fact, [], Factbase.new))
   end
