@@ -49,7 +49,7 @@ class Factbase::CachedFactbase
   # @return [Factbase::Term] The term
   def to_term(query)
     t = @origin.to_term(query)
-    t.redress!(Factbase::CachedTerm, cache: @cache)
+    t.redress!(Factbase::CachedTerm, cache: @cache) if builtin?(t)
     t
   end
 
@@ -58,7 +58,9 @@ class Factbase::CachedFactbase
   # @param [Array<Hash>] maps Possible maps to use
   def query(term, maps = nil)
     term = to_term(term) if term.is_a?(String)
-    Factbase::CachedQuery.new(@origin.query(term, maps), @cache, self, cacheable: maps.nil? && !term.abstract?)
+    Factbase::CachedQuery.new(
+      @origin.query(term, maps), @cache, self, cacheable: maps.nil? && !term.abstract? && builtin?(term)
+    )
   end
 
   # Run an ACID transaction.
@@ -75,5 +77,13 @@ class Factbase::CachedFactbase
       end
   ensure
     @cache.clear if churn.nil? || !churn.zero?
+  end
+
+  private
+
+  def builtin?(term)
+    return true unless term.is_a?(Factbase::Term)
+    return false unless term.op == :at || Factbase::Term::TERMS.key?(term.op)
+    term.operands.all? { |operand| builtin?(operand) }
   end
 end
