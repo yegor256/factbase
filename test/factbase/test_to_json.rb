@@ -13,6 +13,17 @@ require_relative '../../lib/factbase/to_json'
 # Copyright:: Copyright (c) 2024-2026 Yegor Bugayenko
 # License:: MIT
 class TestToJSON < Factbase::Test
+  def test_round_trips_picosecond_timestamps
+    fb = Factbase.new
+    times = %w[2024-02-29T12:00:00.123456789001Z 2024-02-29T12:00:00.123456789002Z]
+    f = fb.insert
+    times.each { |stamp| f.at = Time.iso8601(stamp) }
+    f.at = Time.utc(2024, 2, 29, 12) + Rational(1, 3)
+    actual = JSON.parse(Factbase::ToJSON.new(fb).json).first.fetch('at')
+    assert_equal(times, actual.first(2))
+    assert_equal('2024-02-29T12:00:00.333333333Z', actual.last)
+  end
+
   def test_simple_rendering
     fb = Factbase.new
     f = fb.insert
