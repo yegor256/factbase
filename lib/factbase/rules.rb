@@ -161,20 +161,15 @@ class Factbase::Rules
 
     def it(fact, fb)
       term = Factbase::Syntax.new(@expr).to_term
-      result = term.evaluate(fact, [], fb)
+      failed = nil
+      result = term.evaluate(fact, [], fb) { |operand| failed = operand }
       unless result.is_a?(TrueClass) || result.is_a?(FalseClass)
         raise(ArgumentError, "Unexpected evaluation result of type #{result.class}, must be Boolean at #{term}")
       end
       return if result
       text = (@expr.length > 32 ? "#{@expr[0..31]}..." : @expr).inspect
-      failed = Check.failed(term, fact, fb)
       text = "#{failed} of the #{text}" unless failed.nil? || failed.to_s == term.to_s
       raise(ArgumentError, "The fact doesn't match the #{text} rule: #{fact}")
-    end
-
-    def self.failed(term, fact, fb)
-      return term unless term.op == :and
-      term.operands.find { |operand| !operand.evaluate(fact, [], fb) }
     end
   end
 

@@ -20,10 +20,13 @@ class Factbase::And < Factbase::TermBase
   # @param [Factbase::Fact] fact The fact
   # @param [Array<Hash>] maps All maps available
   # @param [Factbase] fb Factbase to use for sub-queries
+  # @yield [Object] The first operand that failed, if any
   # @return [Boolean] True if all operands evaluate to true, false otherwise
   def evaluate(fact, maps, fb)
     (0..(@operands.size - 1)).each do |i|
-      return false unless Factbase::Boolean.new(_values(i, fact, maps, fb), @operands[i]).bool?
+      next if Factbase::Boolean.new(_values(i, fact, maps, fb), @operands[i]).bool?
+      yield(@operands[i]) if block_given?
+      return false
     end
     true
   end
