@@ -59,6 +59,9 @@ class Factbase::ToJSON
   # @return [Boolean] TRUE if the string is not valid UTF-8
   def broken?(val)
     return !val.dup.force_encoding(Encoding::UTF_8).valid_encoding? if val.encoding == Encoding::BINARY
-    !val.valid_encoding?
+    return !val.valid_encoding? if val.encoding == Encoding::UTF_8
+    !val.encode(Encoding::UTF_8).valid_encoding?
+  rescue EncodingError
+    true
   end
 end
