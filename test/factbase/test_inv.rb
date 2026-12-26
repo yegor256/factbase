@@ -14,6 +14,69 @@ require_relative '../../lib/factbase/pre'
 # Copyright:: Copyright (c) 2024-2026 Yegor Bugayenko
 # License:: MIT
 class TestInv < Factbase::Test
+  def test_checks_map_edits_at_commit
+    fb =
+      Factbase::Inv.new(Factbase.new) do |name, value|
+        raise(ArgumentError, 'negative units') if name == 'units' && value.negative?
+      end
+    fb.insert.units = 4
+    assert_raises(ArgumentError) do
+      fb.txn do |tx|
+        tx.each.first['units'] << -1
+        tx.insert.units = 8
+      end
+    end
+    assert_equal([{ 'units' => [4] }], fb.each.to_a)
+    assert_raises(ArgumentError) do
+      fb.txn do |tx|
+        tx.each { |row| row['units'] = [5, -2] }
+        throw(:commit)
+      end
+    end
+    assert_raises(ArgumentError) do
+      fb.txn do |tx|
+        tx.insert.units = 10
+        tx.each.to_a.last['units'] << -5
+      end
+    end
+    assert_equal([4], fb.query('(always)').first['units'])
+  end
+
+  def test_checks_a_duplicate_appended_to_a_new_map
+    seen = []
+    fb = Factbase::Inv.new(Factbase.new) { |_name, value| seen << value }
+    fb.insert.units = 1
+    fb.txn do |tx|
+      tx.each.first
+      tx.insert.units = 8
+      tx.each.to_a.last['units'] << 8
+    end
+    assert_equal([1, 8, 8], seen)
+  end
+
+  def test_checks_only_new_unverified_values_on_surviving_maps
+    seen = []
+    fb = Factbase::Inv.new(Factbase.new) { |name, value| seen << [name, value] }
+    fb.insert.units = 4
+    fb.insert.units = 5
+    seen.clear
+    fb.txn do |tx|
+      changed, removed = tx.each.to_a
+      removed['units'] << 8
+      tx.query('(eq units 5)').delete!
+      tx.query('(always)').first.units = 7
+      tx.each.first['units'] << 4
+      changed['units'] << 6
+    end
+    assert_equal([['units', 7], ['units', 4], ['units', 6]], seen)
+    fb.txn do |tx|
+      tx.each.first['units'] << 9
+      throw(:rollback)
+    end
+    assert_equal(3, seen.size)
+    assert_equal([4, 7, 4, 6], fb.query('(always)').first['units'])
+  end
+
   def test_simple_checking
     fb =
       Factbase::Inv.new(Factbase.new) do |p, v|
