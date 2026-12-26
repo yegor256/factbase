@@ -17,6 +17,7 @@ module Factbase::CachedTerm
   # @param [Factbase] fb Factbase to use for sub-queries
   # @return [bool] TRUE if matches
   def evaluate(fact, maps, fb)
+    return super if maps.is_a?(Factbase::TransientMaps)
     return super unless static? && !abstract?
     return super if %i[head unique].include?(@op)
     return super if fact.nil?

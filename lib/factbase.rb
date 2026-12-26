@@ -87,6 +87,10 @@ class Factbase
   # An exception that may be thrown in a transaction, to roll it back.
   class Rollback < StandardError; end
 
+  # A normalized copy used for one read of a caller-owned subset.
+  # There is no next lookup on this array to justify caching by its identity.
+  class TransientMaps < Array; end
+
   # Constructor.
   # @param [Array<Hash>] maps Array of facts to start with
   # Symbol property keys are converted to Strings in copies of their maps.
@@ -149,7 +153,7 @@ class Factbase
     end
     maps ||= @maps
     require_relative('factbase/query') unless defined?(Factbase::Query)
-    Factbase::Query.new(maps, term, self)
+    Factbase::Query.new(maps, term, self) { maps.equal?(@maps) ? maps : normalize(maps, TransientMaps) }
   end
 
   # Convert a query to a term.
@@ -298,12 +302,14 @@ class Factbase
 
   # Normalize Symbol property keys without changing the caller's maps.
   # @param [Array<Hash>, Object] maps Maps or a transaction collection
+  # @param [Class] collection The array class to use if normalization is necessary
   # @return [Array<Hash>, Object] Maps with String property names
-  def normalize(maps)
+  def normalize(maps, collection = Array)
     return maps unless maps.is_a?(Array)
     symbolic = ->(map) { map.is_a?(Hash) && map.keys.any?(Symbol) }
     return maps unless maps.any?(&symbolic)
-    maps.map do |map|
+    collection.new(maps.size) do |position|
+      map = maps[position]
       next map unless symbolic.call(map)
       map.each_with_object({}) do |(key, values), normalized|
         name = key.is_a?(Symbol) ? key.to_s : key

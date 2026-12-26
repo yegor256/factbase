@@ -39,7 +39,7 @@ module Factbase::IndexedTerm
     end
     m = :"#{@op}_predict"
     return __send__(m, maps, fb, params) if respond_to?(m)
-    index(maps, fb, params)
+    index(maps, fb, params) unless maps.is_a?(Factbase::TransientMaps)
   rescue Factbase::Term::Wrapped => e
     raise(e)
   rescue NoMethodError => e

@@ -6,6 +6,8 @@
 require 'loog'
 require 'threads'
 require_relative '../lib/factbase'
+require_relative '../lib/factbase/cached/cached_factbase'
+require_relative '../lib/factbase/indexed/indexed_factbase'
 require_relative '../lib/factbase/inv'
 require_relative '../lib/factbase/logged'
 require_relative '../lib/factbase/pre'
@@ -74,6 +76,55 @@ class TestFactbase < Factbase::Test
     assert_raises(ArgumentError) { fb.import(Marshal.dump([map])) }
     assert_equal(1, fb.size)
     assert_equal({ foo: [1], 'foo' => [2] }, map)
+  end
+
+  def test_reuses_a_query_after_the_caller_changes_the_subset
+    fb = Factbase.new
+    rows = [{ hours: [2] }, { 'hours' => [3] }]
+    count = fb.query('(count)', rows)
+    matches = fb.query('(exists hours)', rows)
+    assert_equal([2, 2], [count.one, matches.count])
+    rows << { 'hours' => [8] }
+    assert_equal([3, 3], [count.one, matches.count])
+    rows.clear
+    assert_equal([0, 0], [count.one, matches.count])
+  end
+
+  def test_reads_symbol_properties_when_the_original_maps_are_used_as_a_query_subset
+    first = { hours: [2] }.freeze
+    second = { 'hours' => [3] }
+    rows = [first, second, { hours: [7] }]
+    fb = Factbase.new(rows)
+    subset = rows.take(2).freeze
+    assert_equal(12, fb.query('(sum hours)').one)
+    assert_equal(5, fb.query('(sum hours)', subset).one)
+    assert_equal([2], fb.query('(eq hours 2)', subset).first[:hours])
+    assert_equal({ hours: [2] }, first)
+    fb.query('(eq hours 3)', subset).first.hours = 4
+    assert_equal([3, 4], second['hours'])
+    assert_raises(ArgumentError) { fb.query('(always)', [{ hours: [2], 'hours' => [3] }]).count }
+  end
+
+  def test_does_not_keep_entries_for_each_normalized_read_of_the_same_subset
+    index = {}
+    cache = {}
+    fb = Factbase::IndexedFactbase.new(Factbase::CachedFactbase.new(Factbase.new, cache), index)
+    rows = [{ hours: [2] }, { 'hours' => [3] }]
+    matches = fb.query('(eq hours 2)', rows)
+    count = fb.query('(count)', rows)
+    5.times do
+      assert_equal(1, matches.count)
+      assert_equal(2, count.one)
+    end
+    rows.first[:hours] = [7]
+    rows << { hours: [8] }
+    assert_equal(0, matches.count)
+    assert_equal(3, count.one)
+    assert_empty(index)
+    assert_empty(cache)
+    assert_equal([8], fb.query('(head 1 (inverted (always)))', rows).map(&:hours))
+    assert_equal(0, fb.query('(eq hours 2)').count)
+    refute_empty(index)
   end
 
   def test_query_many_times
