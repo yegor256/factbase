@@ -47,6 +47,15 @@ class Factbase::Logged
     end
   end
 
+  def import(bytes)
+    started = Process.clock_gettime(MONO)
+    count = nil
+    @origin.import(bytes) { |n| count = n }.tap do
+      count ||= Factbase.new.tap { |fb| fb.import(bytes) }.size
+      @tube.say(started, "Imported #{count} fact(s)")
+    end
+  end
+
   def query(term, maps = nil)
     term = to_term(term) if term.is_a?(String)
     Query.new(term, maps, @tube, @origin)
