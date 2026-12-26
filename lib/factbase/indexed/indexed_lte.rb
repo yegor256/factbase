@@ -21,8 +21,7 @@ class Factbase::IndexedLte
     target = _floored(target)
     return unless sortable?(maps, prop)
     key = [maps.object_id, prop, :facts]
-    @idx[key] ||= { facts: [], count: 0 }
-    entry = @idx[key]
+    entry = @idx.fetch(key, nil) || (@idx[key] = { facts: [], count: 0 })
     _feed(maps.to_a, entry, prop)
     matched = _search(entry, target)
     maps.respond_to?(:repack) ? maps.repack(matched) : matched
