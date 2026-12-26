@@ -651,6 +651,55 @@ class TestFactbase < Factbase::Test
     assert_equal(total, fb.each.to_a.size, "each without block lost some of #{total} facts, seed #{seed}")
   end
 
+  def test_transaction_preserves_the_order_and_identity_of_repeated_survivors
+    row = { 'id' => [1] }
+    middle = { 'id' => [2] }
+    maps = [row, middle, row, middle]
+    fb = Factbase.new(maps)
+    churn = fb.txn { |tx| assert_equal(2, tx.query('(unique id)').delete!) }
+    assert_equal(2, churn.deleted)
+    assert_equal(0, churn.added)
+    assert_equal([row, middle], maps)
+    assert_same(row, fb.each.first)
+    assert_same(middle, fb.each.to_a.last)
+  end
+
+  def test_transaction_counts_both_references_loaded_from_an_export
+    row = { 'id' => [1] }
+    fb = Factbase.new
+    fb.import(Marshal.dump([row, row]))
+    assert_equal(2, fb.txn { |tx| tx.query('(always)').delete! }.deleted)
+    assert_equal(0, fb.size)
+  end
+
+  def test_transaction_preserves_insertions_and_edits_when_a_map_is_repeated
+    row = { 'id' => [1] }
+    fb = Factbase.new([row, row])
+    churn =
+      fb.txn do |tx|
+        tx.query('(unique id)').delete!
+        tx.query('(always)').each.first.value = 7
+        tx.insert.id = 3
+        fb.insert.id = 2
+      end
+    assert_equal([1, 1, 1], [churn.inserted, churn.deleted, churn.added])
+    assert_equal([1, 2, 3], fb.query('(always)').map(&:id))
+    assert_equal([7], fb.each.first['value'])
+    refute(row.key?('value'))
+  end
+
+  def test_rollback_retains_both_references_to_one_map
+    row = { 'id' => [1] }
+    maps = [row, row]
+    fb = Factbase.new(maps)
+    fb.txn do |tx|
+      tx.query('(unique id)').delete!
+      throw(:rollback)
+    end
+    assert_equal(2, maps.size)
+    maps.each { |map| assert_same(row, map) }
+  end
+
   def test_counts_facts_left_after_delete_in_each_inside_txn
     seed = Random.new_seed
     rnd = Random.new(seed)
