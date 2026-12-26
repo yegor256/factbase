@@ -3,6 +3,7 @@
 # SPDX-FileCopyrightText: Copyright (c) 2024-2026 Yegor Bugayenko
 # SPDX-License-Identifier: MIT
 
+require_relative '../fact'
 require_relative 'base'
 # Represents an 'nth' term in the Factbase.
 # Retrieves the value of a specified key from the nth map.
@@ -30,6 +31,6 @@ class Factbase::Nth < Factbase::TermBase
     return if pos >= maps.size
     m = maps[pos]
     return if m.nil?
-    m[k.to_s]&.dup
+    Factbase::Fact.new(m)[k]
   end
 end

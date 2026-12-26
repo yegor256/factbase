@@ -45,6 +45,17 @@ class TestFirst < Factbase::Test
     assert_equal(10, f.x)
   end
 
+  def test_imported_string_values_are_frozen
+    source = Factbase.new
+    source.insert.name = 'Alice'
+    fb = Factbase.new
+    fb.import(source.export)
+    values = fb.query('(first name)').one
+    assert_equal(['Alice'], values)
+    assert_raises(FrozenError) { values.first.replace('Bob') }
+    assert_equal('Alice', fb.query('(always)').first.name)
+  end
+
   def test_evaluating_first_returns_duplicate_of_array
     map = { 'num' => [1, 2, 3] }
     v = Factbase::First.new([:num]).evaluate(fact, [map], Factbase.new)
