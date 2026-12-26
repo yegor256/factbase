@@ -214,6 +214,40 @@ class TestIndexedFactbase < Factbase::Test
     assert_empty(idx, 'Index should be cleared after modifying existing fact via abstract query')
   end
 
+  def test_rechecks_the_index_after_writes_through_the_plain_factbase
+    origin = Factbase.new
+    row = origin.insert
+    row.units = 7
+    indexed = Factbase::IndexedFactbase.new(origin)
+    query = indexed.query('(eq units 12)')
+    assert_equal(0, query.count)
+    row.units = 12
+    assert_equal(1, query.count)
+    assert_equal(1, indexed.query('(eq units 12)').count)
+    assert_equal(0, indexed.query('(gt units 20)').count)
+    origin.query('(always)').first.units = 21
+    assert_equal(1, indexed.query('(gt units 20)').count)
+    assert_equal(1, indexed.query('(eq units 21)').delete!)
+    assert_equal(0, origin.size)
+  end
+
+  def test_updates_only_indexes_on_the_same_factbase_and_preserves_fresh_inserts
+    source = Factbase.new
+    source.insert.tag = 1
+    first = {}
+    second = {}
+    queries = [first, second].map { |idx| Factbase::IndexedFactbase.new(source, idx).query('(eq tag 2)') }
+    queries.each { |query| assert_equal(0, query.count) }
+    Factbase.new.insert.tag = 2
+    row = source.insert
+    row.tag = 3
+    refute_empty(first)
+    refute_empty(second)
+    queries.each { |query| assert_equal(0, query.count) }
+    row.tag = 2
+    queries.each { |query| assert_equal(1, query.count) }
+  end
+
   def test_import_backward_compatibility
     fb1 = Factbase.new
     fb1.insert.foo = 42
