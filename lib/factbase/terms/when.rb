@@ -24,9 +24,9 @@ class Factbase::When < Factbase::TermBase
   def evaluate(fact, maps, fb)
     assert_args(2)
     @operands.each do |o|
-      unless o.is_a?(Factbase::Term) || o.is_a?(Factbase::TermBase)
-        raise(ArgumentError, "A term is expected, but '#{o}' provided")
-      end
+      next if o.is_a?(Factbase::TermBase) || o.is_a?(Symbol)
+      next if o.is_a?(TrueClass) || o.is_a?(FalseClass)
+      raise(ArgumentError, "A term is expected, but '#{o}' provided")
     end
     return true unless Factbase::Boolean.new(_values(0, fact, maps, fb), @operands[0]).bool?
     Factbase::Boolean.new(_values(1, fact, maps, fb), @operands[1]).bool?
