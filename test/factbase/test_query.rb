@@ -357,6 +357,27 @@ class TestQuery < Factbase::Test
     assert_equal(1, maps[0].size)
   end
 
+  def test_rejects_duplicate_parameter_names_after_normalization
+    fb = Factbase.new
+    fb.insert.id = 1
+    fb.insert.id = 2
+    [{ id: [1], 'id' => [2] }, { 'id' => [2], id: [1] }].each do |params|
+      assert_includes(assert_raises(ArgumentError) { fb.query('(eq id $id)').each(fb, params).to_a }.message, '$id')
+      assert_includes(assert_raises(ArgumentError) { fb.query('(to_integer $id)').one(fb, params) }.message, '$id')
+      assert_equal(2, params.size)
+    end
+  end
+
+  def test_accepts_mixed_parameter_keys_with_distinct_names
+    fb = Factbase.new
+    fb.insert.id = 1
+    fb.insert.id = 2
+    params = { low: [1], 'high' => [2] }.freeze
+    assert_equal([2], fb.query('(and (gt id $low) (lte id $high))').each(fb, params).map(&:id))
+    assert_equal(3, fb.query('(plus $low $high)').one(fb, params))
+    assert_equal([:low, 'high'], params.keys)
+  end
+
   def test_with_params
     maps = [{ 'foo' => [42] }, { 'foo' => [17] }]
     found = 0
