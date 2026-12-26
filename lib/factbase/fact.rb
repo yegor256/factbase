@@ -70,6 +70,7 @@ class Factbase::Fact
       v = v.getutc if v.is_a?(Time)
       v = -v if v.is_a?(String)
       @map[kk] = [] if @map[kk].nil?
+      @map[kk] = [@map[kk]] unless @map[kk].respond_to?(:each)
       @map[kk] << v
       nil
     elsif k == '[]'
@@ -77,7 +78,7 @@ class Factbase::Fact
       if vv.is_a?(Array)
         vv.map { |x| x.is_a?(String) ? -x : x }
       else
-        vv
+        vv.is_a?(String) ? -vv : vv
       end
     else
       v = @map[k]
@@ -85,7 +86,7 @@ class Factbase::Fact
         raise(ArgumentError, "Can't get '#{k}', the fact is empty") if @map.empty?
         raise(ArgumentError, "Can't find '#{k}' attribute out of [#{@map.keys.join(', ')}]")
       end
-      value = v[0]
+      value = v.respond_to?(:each) ? v[0] : v
       value.is_a?(String) ? -value : value
     end
   end
