@@ -38,7 +38,6 @@ GEM
     loog (0.8.0)
       ellipsized
       logger (~> 1.0)
-    mini_portile2 (2.8.9)
     minitest (6.1.0)
       drb (~> 2.0)
       prism (>= 1.5, < 3)
@@ -47,9 +46,6 @@ GEM
       builder
       minitest (>= 5.0, < 7)
       ruby-progressbar
-    nokogiri (1.19.8)
-      mini_portile2 (~> 2.8.2)
-      racc (~> 1.4)
     nokogiri (1.19.8-arm64-darwin)
       racc (~> 1.4)
     nokogiri (1.19.8-x64-mingw-ucrt)
@@ -64,6 +60,7 @@ GEM
     parser (3.3.14.0)
       ast (~> 2.4.1)
       racc
+    prism (2.3.0)
     prism (2.3.0-arm64-darwin)
     prism (2.3.0-x64-mingw-ucrt)
     prism (2.3.0-x86_64-darwin)
@@ -83,7 +80,7 @@ GEM
       erb
       psych (>= 4.0.0)
       tsort
-    regexp_parser (2.13.4)
+    regexp_parser (2.14.0)
     rexml (3.4.5)
     rubocop (1.93.0)
       json (>= 2.3)
@@ -104,7 +101,7 @@ GEM
     rubocop-elegant (0.8.0)
       lint_roller (~> 1.1)
       rubocop (~> 1.75)
-    rubocop-minitest (0.41.0)
+    rubocop-minitest (0.42.0)
       lint_roller (~> 1.1)
       rubocop (>= 1.89.0, < 2.0)
       rubocop-ast (>= 1.38.0, < 2.0)
