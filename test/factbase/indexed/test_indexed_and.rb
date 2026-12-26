@@ -32,6 +32,15 @@ class TestIndexedAnd < Factbase::Test
     assert_kind_of(Factbase::Taped, n)
   end
 
+  def test_yields_a_fact_once_for_a_repeated_value
+    fb = Factbase::IndexedFactbase.new(Factbase.new)
+    f = fb.insert
+    f.foo = 1
+    f.foo = 1
+    f.bar = 2
+    assert_equal([2], fb.query('(and (eq foo 1) (eq bar 2))').each.map(&:bar))
+  end
+
   def test_predicts_on_single_and
     term = Factbase::Term.new(:and, [Factbase::Term.new(:eq, [:foo, 42])])
     term.redress!(Factbase::IndexedTerm, idx: {})
