@@ -64,4 +64,19 @@ class TestUnique < Factbase::Test
       'the fact without bar is reported unique'
     )
   end
+
+  def test_replacing_a_parameter_does_not_rewrite_the_seen_tuple
+    fb = Factbase.new
+    3.times { |i| fb.insert.id = i + 1 }
+    label = +'draft'
+    labels = [label]
+    ids = []
+    fb.query('(unique $labels)').each(fb, labels: labels) do |row|
+      label.replace('discarded')
+      labels.replace([+'draft'])
+      ids << row.id
+    end
+    assert_equal([1], ids)
+    assert_equal('discarded', label)
+  end
 end
