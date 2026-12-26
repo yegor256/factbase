@@ -30,7 +30,8 @@ class Factbase::Env < Factbase::TermBase
     if value.nil? || value.empty?
       d = _values(1, fact, maps, fb)
       return if d.nil?
-      d[0].to_s
+      text = d[0].to_s
+      text.frozen? ? text : text.dup
     else
       value
     end
