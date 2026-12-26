@@ -24,6 +24,8 @@ require_relative '../indexed/indexed_unique'
 # Copyright:: Copyright (c) 2024-2026 Yegor Bugayenko
 # License:: MIT
 module Factbase::IndexedTerm
+  ARITIES = { eq: 2, lt: 2, lte: 2, gt: 2, gte: 2, exists: 1, absent: 1, one: 1, not: 1 }.freeze
+
   # Reduces the provided list of facts (maps) to a smaller array, if it's possible.
   #
   # NIL must be returned if indexing is prohibited in this case.
@@ -50,10 +52,18 @@ module Factbase::IndexedTerm
 
   private
 
+  def malformed?(term)
+    expected = ARITIES[term.op]
+    return true if expected && term.operands.size != expected
+    return false unless %i[and or not].include?(term.op)
+    term.operands.any? { |child| child.is_a?(Factbase::Term) && malformed?(child) }
+  end
+
   # Asks the index to reduce the maps. An index that cannot compare the
   # values returns NIL, so the term is evaluated on all maps and raises
   # the same error as the plain factbase does.
   def index(maps, fb, params)
+    return if malformed?(self)
     _init_indexes unless @indexes
     @indexes[@op].predict(maps, fb, params) if @indexes.key?(@op)
   rescue ArgumentError
