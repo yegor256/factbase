@@ -99,10 +99,17 @@ class Factbase::Impatient
 
     private
 
-    def impatient(name, budget = @timeout, &)
+    def impatient(name, budget = @timeout)
       raise(StandardError, "#{name}() ran out of time, fb size is #{@fb.size}: #{@term}") if budget <= 0
-      Timeout.timeout(budget, &)
+      nested = nil
+      Timeout.timeout(budget) do
+        yield
+      rescue Timeout::Error => e
+        nested = e
+        raise
+      end
     rescue Timeout::Error => e
+      raise if e.equal?(nested)
       raise(
         StandardError,
         "#{name}() timed out after #{@timeout.seconds} (#{e.message}), fb size is #{@fb.size}: #{@term}"
