@@ -58,4 +58,10 @@ class TestEmpty < Factbase::Test
       )
     )
   end
+
+  def test_empty_with_a_concrete_predicate
+    maps = [{ 'x' => [1] }, { 'x' => [2] }]
+    refute(Factbase::Empty.new([Factbase::Gt.new([:x, 1])]).evaluate(fact, maps, Factbase.new))
+    assert(Factbase::Empty.new([Factbase::Gt.new([:x, 2])]).evaluate(fact, maps, Factbase.new))
+  end
 end
