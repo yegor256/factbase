@@ -84,6 +84,13 @@ class TestToJSON < Factbase::Test
     assert_includes(e.message, "'text'", e.message)
   end
 
+  def test_sorts_by_the_symbol_used_in_input_maps
+    fb = Factbase.new([{ rank: [8] }, { rank: [2] }])
+    rendered = Factbase::ToJSON.new(fb, :rank).json
+    assert_equal([2, 8], JSON.parse(rendered).map { |row| row.fetch('rank') })
+    assert_equal(Factbase::ToJSON.new(fb, 'rank').json, rendered)
+  end
+
   def test_custom_sort_key
     fb = Factbase.new
     fb.insert.prio = 2
