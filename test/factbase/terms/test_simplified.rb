@@ -16,6 +16,18 @@ require_relative '../../test__helper'
 # Copyright:: Copyright (c) 2024-2026 Yegor Bugayenko
 # License:: MIT
 class TestSimplified < Factbase::Test
+  def test_simplifying_a_programmatic_query_keeps_both_assignments
+    fb = Factbase.new
+    fb.insert.qty = 2
+    assign = Factbase::As.new(%i[unit qty])
+    [assign, Factbase::When.new([Factbase::Always.new([]), assign])].each do |operand|
+      original = Factbase::Term.new(:and, [operand, operand])
+      assert_equal([2, 2], fb.query(original).first['unit'])
+      assert_equal([2, 2], fb.query(original.simplify).first['unit'])
+    end
+    assert_nil(fb.query('(always)').first['unit'])
+  end
+
   def test_keeps_repeated_conditional_writes
     fb = Factbase.new
     fb.insert.x = 1
