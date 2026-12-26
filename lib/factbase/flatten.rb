@@ -39,8 +39,12 @@ class Factbase::Flatten
       [0, value, '']
     when Time
       [1, Rational(value), '']
+    when String
+      [2, 0, value.encoding == Encoding::UTF_8 ? value : value.encode(Encoding::UTF_8)]
     else
       [2, 0, value.to_s]
     end
+  rescue EncodingError
+    [2, 0, value.b]
   end
 end
