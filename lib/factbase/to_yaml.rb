@@ -51,6 +51,7 @@ class Factbase::ToYAML
   # @param [Object] val The value
   # @return [Object] The value, with such a string in UTF-8 or binary
   def unicode(val)
+    return val.dup if val.is_a?(Time)
     return val unless val.is_a?(String)
     return val.b unless val.valid_encoding?
     return val if val.encoding.ascii_compatible?
