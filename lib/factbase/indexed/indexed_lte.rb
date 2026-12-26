@@ -4,9 +4,12 @@
 # SPDX-License-Identifier: MIT
 
 require_relative '../../factbase'
+require_relative 'indexed_values'
 
 # Indexed term 'lte'.
 class Factbase::IndexedLte
+  include Factbase::IndexedValues
+
   def initialize(term, idx)
     @term = term
     @idx = idx
@@ -69,7 +72,7 @@ class Factbase::IndexedLte
     end
     return unless entry[:count] < facts.size
     facts[entry[:count]..].each_with_index do |fact, i|
-      fact[prop]&.each do |v|
+      column(fact[prop]).each do |v|
         entry[:facts] << [_floored(v), fact, entry[:count] + i]
       end
     end
@@ -78,7 +81,7 @@ class Factbase::IndexedLte
   end
 
   def sortable?(maps, prop)
-    maps.to_a.flat_map { |fact| fact[prop] || [] }.sort!
+    maps.to_a.flat_map { |fact| column(fact[prop]) }.sort!
     true
   rescue ArgumentError
     false
