@@ -15,6 +15,60 @@ require_relative '../test__helper'
 # Copyright:: Copyright (c) 2024-2026 Yegor Bugayenko
 # License:: MIT
 class TestRules < Factbase::Test
+  def test_rejects_direct_map_edits_inside_a_transaction
+    [nil, 'id'].each do |uid|
+      fb = Factbase.new([{ 'id' => [1], 'amount' => [7] }])
+      rules = Factbase::Rules.new(fb, '(one amount)', uid: uid)
+      assert_raises(ArgumentError) do
+        rules.txn { |tx| tx.each { |row| row['amount'] << 8 } }
+      end
+      assert_equal([7], fb.each.first['amount'])
+    end
+  end
+
+  def test_rejects_a_second_uid_from_direct_map_edits
+    fb = Factbase.new([{ 'id' => [1], 'amount' => [7] }])
+    rules = Factbase::Rules.new(fb, '(one amount)', uid: 'id')
+    error = assert_raises(ArgumentError) { rules.txn { |tx| tx.each.first['id'] << 2 } }
+    assert_includes(error.message, 'More than one "id"')
+    assert_includes(error.message, '[1, 2]')
+    assert_equal([1], fb.each.first['id'])
+  end
+
+  def test_checks_uid_after_a_setter_and_direct_map_edits
+    fb = Factbase.new([{ 'id' => [1], 'amount' => [7] }])
+    rules = Factbase::Rules.new(fb, '(one amount)', uid: 'id')
+    error =
+      assert_raises(ArgumentError) do
+        rules.txn do |tx|
+          tx.query('(always)').first.note = 'hi'
+          tx.each.first['id'] << 2
+        end
+      end
+    assert_includes(error.message, 'More than one "id"')
+    assert_includes(error.message, '[1, 2]')
+    assert_equal({ 'id' => [1], 'amount' => [7] }, fb.each.first)
+  end
+
+  def test_checks_direct_map_edits_on_explicit_commit
+    fb = Factbase.new([{ 'id' => [1], 'amount' => [7] }])
+    rules = Factbase::Rules.new(fb, '(one amount)', uid: 'id')
+    assert_raises(ArgumentError) do
+      rules.txn do |tx|
+        tx.each.first['amount'] = [2, 3]
+        throw(:commit)
+      end
+    end
+    assert_equal([7], fb.each.first['amount'])
+    rules.txn { |tx| tx.each.first['amount'] = [8] }
+    assert_equal([8], fb.each.first['amount'])
+  end
+
+  def test_does_not_validate_read_only_direct_map_access
+    rules = Factbase::Rules.new(Factbase.new([{ 'id' => [1] }]), '(one amount)')
+    rules.txn { |tx| assert_equal([1], tx.each.first['id'].to_a) }
+  end
+
   def test_simple_checking
     fb = Factbase::Rules.new(Factbase.new, '(when (exists first) (exists second))')
     f1 = fb.insert
