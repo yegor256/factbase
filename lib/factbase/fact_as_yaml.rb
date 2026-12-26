@@ -72,6 +72,10 @@ class Factbase::FactAsYaml
   # @return [String] The value in UTF-8, or as binary
   def unicode(val)
     return val if val.encoding == Encoding::UTF_8
+    if val.encoding == Encoding::BINARY
+      text = val.dup.force_encoding(Encoding::UTF_8)
+      return text if text.valid_encoding?
+    end
     val.encode(Encoding::UTF_8)
   rescue EncodingError
     val.b
