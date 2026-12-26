@@ -18,6 +18,21 @@ require_relative '../../test__helper'
 # Copyright:: Copyright (c) 2024-2026 Yegor Bugayenko
 # License:: MIT
 class TestIndexedEq < Factbase::Test
+  def test_accepts_parameter_enumerators_with_no_known_size
+    base = Factbase.new
+    [1, 2, 3].each { |id| base.insert.id = id }
+    indexed = Factbase::IndexedFactbase.new(base)
+    ids = [3, 2, 3, 0].lazy.select(&:positive?)
+    assert_nil(ids.size)
+    ['(eq id $ids)', '(not (eq id $ids))'].each do |expression|
+      assert_equal(
+        base.query(expression).each(base, ids:).map(&:id),
+        indexed.query(expression).each(indexed, ids:).map(&:id)
+      )
+    end
+    assert_empty(indexed.query('(eq id $ids)').each(indexed, ids: ids.reject(&:positive?)).to_a)
+  end
+
   def test_predicts_on_eq_with_array
     [
       { input: [{ 'foo' => [42] }, { 'bar' => [1] }], expected: 1 },
