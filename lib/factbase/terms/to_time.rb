@@ -24,7 +24,7 @@ class Factbase::ToTime < Factbase::TermBase
     assert_args(1)
     vv = _values(0, fact, maps, fb)
     return if vv.nil? || vv.empty? || vv[0].nil?
-    parse(vv[0])
+    parse(decoded(vv[0]))
   end
 
   private

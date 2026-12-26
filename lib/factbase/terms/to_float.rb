@@ -23,7 +23,7 @@ class Factbase::ToFloat < Factbase::TermBase
     assert_args(1)
     vv = _values(0, fact, maps, fb)
     return if vv.nil? || vv.empty? || vv[0].nil?
-    to_float(vv[0])
+    to_float(decoded(vv[0]))
   end
 
   private
