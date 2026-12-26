@@ -13,6 +13,15 @@ require_relative '../../test__helper'
 # Copyright:: Copyright (c) 2024-2026 Yegor Bugayenko
 # License:: MIT
 class TestTraced < Factbase::Test
+  def test_displays_a_wide_string_without_changing_the_result
+    fb = Factbase.new
+    label = 'café'.encode('UTF-16LE')
+    row = Factbase::Tee.new({}, { 'label' => [label] })
+    assert_output("(traced (to_string $label)) -> café\n") do
+      assert_equal(label, fb.to_term('(traced (to_string $label))').evaluate(row, [], fb))
+    end
+  end
+
   def test_traced
     t = Factbase::Traced.new([Factbase::Term.new(:defn, [:test_debug, 'self.to_s'])])
     assert_output("(traced (defn test_debug 'self.to_s')) -> true\n") do
