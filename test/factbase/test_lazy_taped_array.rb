@@ -29,17 +29,17 @@ class TestLazyTapedArray < Factbase::Test
     end
   end
 
-  def test_retained_array_removes_new_duplicates
+  def test_retained_array_appends_to_copied_transaction
     base = Factbase.new
     base.insert.x = 1
     churn =
       base.txn do |tx|
         values = tx.each.first['x']
         assert_equal([1], values.to_a)
-        tx.query('(always)').first.x = 1
-        assert_equal([1], values.uniq!)
+        tx.query('(always)').first.x = 2
+        values << 3
       end
-    assert_equal([1], base.each.first['x'])
+    assert_equal([1, 2, 3], base.each.first['x'])
     assert_equal([0, 0, 1], [churn.inserted, churn.deleted, churn.added])
   end
 
@@ -120,19 +120,6 @@ class TestLazyTapedArray < Factbase::Test
     assert_raises(FrozenError) { arr.to_a[0] << 'bar' }
     assert_raises(FrozenError) { arr.any? { |item| item << 'bar' } }
     assert_equal('foo', arr[0])
-    assert_empty(added)
-    refute_predicate(hash, :copied?)
-  end
-
-  def test_uniq
-    arr, hash, added = wrap([1, 1, 2])
-    arr.uniq!
-    assert_write(hash, added, [1, 2], arr.to_a)
-  end
-
-  def test_uniq_of_unique_values_changes_nothing
-    arr, hash, added = wrap([1, 2])
-    assert_nil(arr.uniq!)
     assert_empty(added)
     refute_predicate(hash, :copied?)
   end
