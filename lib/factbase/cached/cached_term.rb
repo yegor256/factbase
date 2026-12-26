@@ -22,6 +22,7 @@ module Factbase::CachedTerm
     return super if fact.nil?
     key = [maps.object_id, to_s]
     @cache[key] = super unless @cache.key?(key)
-    @cache[key]
+    value = @cache[key]
+    value.is_a?(String) || value.is_a?(Time) ? value.dup : value
   end
 end
