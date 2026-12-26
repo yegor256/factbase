@@ -46,13 +46,13 @@ GEM
       builder
       minitest (>= 5.0, < 7)
       ruby-progressbar
-    nokogiri (1.19.8-arm64-darwin)
+    nokogiri (1.20.0-arm64-darwin)
       racc (~> 1.4)
-    nokogiri (1.19.8-x64-mingw-ucrt)
+    nokogiri (1.20.0-x64-mingw-ucrt)
       racc (~> 1.4)
-    nokogiri (1.19.8-x86_64-darwin)
+    nokogiri (1.20.0-x86_64-darwin)
       racc (~> 1.4)
-    nokogiri (1.19.8-x86_64-linux-gnu)
+    nokogiri (1.20.0-x86_64-linux-gnu)
       racc (~> 1.4)
     os (1.1.4)
     others (0.1.1)
