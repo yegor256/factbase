@@ -94,24 +94,44 @@ class Factbase::Query
   def delete!(fb = @fb)
     @term.forget
     deleted = 0
-    maybe = (@term.predict(@maps, fb, Factbase::Tee.new({}, {})) || @maps).to_a.dup
+    predicted = @term.predict(@maps, fb, Factbase::Tee.new({}, {}))
     before = @maps.to_a.dup
+    candidates = positions(predicted) if predicted && !predicted.equal?(@maps)
     @maps.delete_if do |m|
-      original = @maps.source_of(m) if @maps.respond_to?(:source_of)
-      pos =
-        maybe.index do |candidate|
-          source = candidate.instance_variable_get(:@factbase_source_map)
-          source.nil? ? candidate.eql?(m) : source.equal?(m) || source.equal?(original)
-        end
-      d = !pos.nil? && @term.evaluate(Factbase::Accum.new(Factbase::Fact.new(m), {}, false), before, fb)
-      maybe.delete_at(pos) if d
-      deleted += 1 if d
-      d
+      if candidates
+        original = @maps.source_of(m) if @maps.respond_to?(:source_of)
+        queue =
+          [candidates[0][m], candidates[0][original], candidates[1][m]]
+            .select { |entries| entries && !entries.empty? }
+            .max_by(&:last)
+        next false unless queue
+      end
+      next false unless @term.evaluate(Factbase::Accum.new(Factbase::Fact.new(m), {}, false), before, fb)
+      queue.pop if candidates
+      deleted += 1
+      true
     end
     deleted
   end
 
   private
+
+  # Index predicted positions in reverse order, so a deletion consumes the
+  # earliest eligible candidate. A prediction carrying a source identifies
+  # one particular map; unmarked candidates match by content.
+  def positions(predicted)
+    sources = {}.compare_by_identity
+    contents = {}
+    predicted.to_a.reverse_each.with_index do |candidate, index|
+      source = candidate.instance_variable_get(:@factbase_source_map)
+      if source
+        (sources[source] ||= []) << index
+      else
+        (contents[candidate] ||= []) << index
+      end
+    end
+    [sources, contents]
+  end
 
   # Make sure that the factbase is not a +Hash+ of query parameters.
   # @param [Factbase] fb The factbase
