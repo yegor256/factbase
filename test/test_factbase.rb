@@ -19,6 +19,22 @@ require_relative 'test__helper'
 # Copyright:: Copyright (c) 2024-2026 Yegor Bugayenko
 # License:: MIT
 class TestFactbase < Factbase::Test
+  def test_identity_hashes_are_read_by_property_name
+    row = {}.compare_by_identity
+    row[+'price'] = [42]
+    imported = Factbase.new
+    imported.import(Marshal.dump([row]))
+    [Factbase.new([row]), imported].each do |fb|
+      assert_equal([42], fb.query('(eq price 42)').map(&:price))
+      assert_equal(1, fb.query('(exists price)').delete!)
+    end
+    assert_predicate(row, :compare_by_identity?)
+    row[+'price'] = [43]
+    assert_raises(ArgumentError) { Factbase.new([row]) }
+    assert_raises(ArgumentError) { imported.import(Marshal.dump([row])) }
+    assert_equal(0, imported.size)
+  end
+
   def test_injects_data_correctly
     maps = []
     fb = Factbase.new(maps)
