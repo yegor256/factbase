@@ -16,6 +16,28 @@ require_relative '../../test__helper'
 # Copyright:: Copyright (c) 2024-2026 Yegor Bugayenko
 # License:: MIT
 class TestIndexedTerm < Factbase::Test
+  def test_a_missed_lookup_does_not_hide_an_invalid_item_in_a_filter
+    plain = Factbase.new
+    row = plain.insert
+    row.repository = 17
+    row.issue = 3
+    indexed = Factbase::IndexedFactbase.new(plain)
+    {
+      '(eq issue $ids)' => [4, nil],
+      '(and (eq repository 17) (eq issue $ids))' => [4, nil],
+      '(or (eq issue $ids) (eq issue 1))' => [4, nil],
+      '(not (eq issue $ids))' => [3, nil]
+    }.each do |query, ids|
+      assert_equal(
+        assert_raises(RuntimeError) { plain.query(query).each(plain, ids:).to_a }.message,
+        assert_raises(RuntimeError) { indexed.query(query).each(indexed, ids:).to_a }.message,
+        query
+      )
+    end
+    assert_empty(indexed.query('(and (eq repository 0) (eq issue $ids))').each(indexed, ids: [4, nil]).to_a)
+    assert_equal([3], indexed.query('(eq issue $ids)').each(indexed, ids: [4, 3]).map(&:issue))
+  end
+
   def test_names_the_term_when_the_values_cannot_be_compared
     fb = Factbase::IndexedFactbase.new(Factbase.new)
     fb.insert.num = 5
