@@ -217,4 +217,22 @@ class TestMatches < Factbase::Test
   def test_anchors_the_whole_value_after_a_negative_lookbehind
     refute(Factbase::Matches.new([:foo, '(?<!x)OK$']).evaluate(fact('foo' => "OK\nFAIL"), [], Factbase.new))
   end
+
+  def test_anchors_after_an_open_bracket_in_a_backreference_or_call
+    fb = Factbase.new
+    %W[xx\ntail xx prefix\nxx].each { |text| fb.insert.text = text }
+    query = fb.query('(matches text $pattern)')
+    ['^(?<a[b>x)\k<a[b>$', "^(?'a[b'x)\\k'a[b'$", '^(?<a[b>x)\g<a[b>$'].each do |pattern|
+      assert_equal(['xx'], query.each(fb, pattern: [pattern]).map(&:text), pattern)
+    end
+  end
+
+  def test_anchor_characters_are_part_of_the_referenced_name
+    fb = Factbase.new
+    %W[xx xy xx\ny].each { |text| fb.insert.text = text }
+    %w[a$b a^b].each do |name|
+      pattern = "^(?<#{name}>x)\\k<#{name}>$"
+      assert_equal(['xx'], fb.query('(matches text $pattern)').each(fb, pattern: [pattern]).map(&:text), pattern)
+    end
+  end
 end

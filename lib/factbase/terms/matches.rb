@@ -73,6 +73,9 @@ class Factbase::Matches < Factbase::TermBase
       elsif escaped
         escaped = false
         property = c.casecmp?('p')
+        lead = :reference if depth.zero? && 'kg'.include?(c)
+      elsif first == :reference && "<'".include?(c)
+        name = c == '<' ? '>' : c
       elsif c == '\\'
         escaped = true
       elsif first == :query && c == '<'
