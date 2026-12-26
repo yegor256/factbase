@@ -4,9 +4,12 @@
 # SPDX-License-Identifier: MIT
 
 require_relative '../../factbase'
+require_relative 'candidates'
 
 # Indexed term 'or'.
 class Factbase::IndexedOr
+  include Factbase::Candidates
+
   def initialize(term, idx)
     @term = term
     @idx = idx
@@ -27,7 +30,7 @@ class Factbase::IndexedOr
         break
       end
       r ||= []
-      n.to_a.each do |m|
+      candidates(n).each do |m|
         next if seen.key?(m)
         seen[m] = true
         r << m
