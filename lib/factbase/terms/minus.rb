@@ -3,7 +3,9 @@
 # SPDX-FileCopyrightText: Copyright (c) 2024-2026 Yegor Bugayenko
 # SPDX-License-Identifier: MIT
 
+require_relative 'arithmetic'
 require_relative 'base'
+
 # This class represents a 'minus' term within the Factbase.
 # It performs a subtraction operation over the given operands.
 class Factbase::Minus < Factbase::TermBase
