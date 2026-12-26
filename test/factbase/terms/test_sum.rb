@@ -180,4 +180,16 @@ class TestSum < Factbase::Test
     assert_equal(1, matched.size)
     assert_in_delta(31.0, matched[0].total, 0.0001)
   end
+
+  def test_reports_an_individual_time_as_a_non_numeric_property
+    stamp = Time.utc(2026, 1, 1)
+    [stamp, [stamp]].each do |value|
+      error =
+        assert_raises(ArgumentError) do
+          Factbase::Sum.new([:cost]).evaluate(fact, [{ 'cost' => value }], Factbase.new)
+        end
+      assert_includes(error.message, stamp.to_s)
+      assert_includes(error.message, "the 'cost' property is not a number")
+    end
+  end
 end
