@@ -138,6 +138,22 @@ class TestCachedFactbase < Factbase::Test
     assert_equal(20, fb.query('(agg (always) (max foo))').one)
   end
 
+  def test_refreshes_static_terms_when_the_same_subset_changes
+    fb = Factbase::CachedFactbase.new(Factbase.new)
+    fb.insert.foo = 9
+    rows = [{ 'foo' => [2] }]
+    query = fb.query('(count)', rows)
+    term = fb.to_term('(plus 1 (count))')
+    assert_equal(1, query.one)
+    assert_equal(2, fb.query(term, rows).one)
+    rows << { 'foo' => [3] }
+    assert_equal(2, query.one)
+    assert_equal(3, fb.query(term, rows).one)
+    rows.clear
+    assert_equal(0, query.one)
+    assert_equal(2, fb.query(term).one)
+  end
+
   def test_query_after_txn_sees_new_facts
     fb = Factbase::CachedFactbase.new(Factbase.new)
     fb.insert.foo = 1
