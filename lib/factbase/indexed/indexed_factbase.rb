@@ -20,6 +20,9 @@ class Factbase::IndexedFactbase
   decoor(:origin)
   include Factbase::Enumerated
 
+  SCOPES = ObjectSpace::WeakMap.new
+  private_constant :SCOPES
+
   # Constructor.
   # @param [Factbase] origin Original factbase to decorate
   # @param [Hash] idx Index to use
@@ -30,6 +33,8 @@ class Factbase::IndexedFactbase
     raise(ArgumentError, 'Wrong type of index') unless idx.is_a?(Hash)
     @idx = idx
     @fresh = fresh
+    @scopes = SCOPES[idx] ||= ObjectSpace::WeakMap.new
+    @evaluating = ObjectSpace::WeakMap.new
   end
 
   # Insert a new fact and return it.
@@ -54,7 +59,20 @@ class Factbase::IndexedFactbase
   # @param [Array<Hash>] maps Possible maps to use
   def query(term, maps = nil)
     term = to_term(term) if term.is_a?(String)
-    Factbase::IndexedQuery.new(@origin.query(term, maps), @idx, self, @fresh)
+    active = @evaluating[Fiber.current]
+    if maps.is_a?(Array) && !(active.respond_to?(:covers?) && active.covers?(maps))
+      scope = @scopes[maps] ||= Factbase::IndexedQuery::Scope.new(maps, @idx)
+    end
+    Factbase::IndexedQuery.new(@origin.query(term, maps), @idx, self, @fresh, scope)
+  end
+
+  # A term can run a nested query on the collection already checked by its caller.
+  def nest(query)
+    previous = @evaluating[Fiber.current]
+    @evaluating[Fiber.current] = query
+    yield
+  ensure
+    @evaluating[Fiber.current] = previous
   end
 
   # Run an ACID transaction.
