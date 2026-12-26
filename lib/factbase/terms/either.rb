@@ -25,7 +25,7 @@ class Factbase::Either < Factbase::TermBase
   def evaluate(fact, maps, fb)
     assert_args(2)
     v = _values(0, fact, maps, fb)
-    return v unless v.nil?
-    _values(1, fact, maps, fb)
+    v = _values(1, fact, maps, fb) if v.nil?
+    v&.map { |value| value.frozen? ? value : value.dup }
   end
 end
