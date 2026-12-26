@@ -42,7 +42,7 @@ class Factbase::CachedQuery
     invalidate_if_dirty!
     c = 0
     key = "each #{fb.object_id} #{@origin}"
-    if @cacheable && !@cache[key].nil?
+    if @cacheable && @cache.key?(key)
       @cache[key].each do |f|
         c += 1
         yield(Factbase::CachedFact.new(f, @cache))
