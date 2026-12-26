@@ -230,7 +230,11 @@ class Factbase::Logged
 
     def describe(term, params)
       return term unless params.is_a?(Hash) && !params.empty?
-      "#{term} with {#{params.map { |key, value| "#{key}=#{value}" }.join(', ')}}"
+      "#{term} with {#{params.map { |key, value| "#{printable(key)}=#{printable(value)}" }.join(', ')}}"
+    end
+
+    def printable(value)
+      value.to_s.encode(Encoding::UTF_8, invalid: :replace, undef: :replace)
     end
 
     def total
