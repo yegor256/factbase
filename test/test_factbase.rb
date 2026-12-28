@@ -688,6 +688,47 @@ class TestFactbase < Factbase::Test
     refute(row.key?('value'))
   end
 
+  def test_editing_the_first_occurrence_before_deleting_the_second
+    row = { 'id' => [1] }
+    fb = Factbase.new([row, row])
+    churn =
+      fb.txn do |tx|
+        tx.query('(always)').first.n = 7
+        assert_equal([[7], nil], tx.each.map { |map| map.to_h['n'] })
+        assert_equal(1, tx.query('(not (unique id))').delete!)
+      end
+    assert_equal([0, 1, 1], [churn.inserted, churn.deleted, churn.added])
+    assert_equal([{ 'id' => [1], 'n' => [7] }], fb.each.to_a)
+    refute(row.key?('n'))
+  end
+
+  def test_edits_of_two_occurrences_are_independent_without_a_deletion
+    row = { 'id' => [1] }
+    fb = Factbase.new([row, row])
+    churn =
+      fb.txn do |tx|
+        first, second = tx.query('(always)').to_a
+        second.n = 2
+        first.n = 1
+      end
+    assert_equal([0, 0, 2], [churn.inserted, churn.deleted, churn.added])
+    assert_equal([1, 2], fb.query('(always)').map(&:n))
+    refute(row.key?('n'))
+  end
+
+  def test_an_earlier_reference_tracks_its_occurrence_after_deletion
+    row = { 'id' => [1] }
+    fb = Factbase.new([row, row, row])
+    fb.txn do |tx|
+      middle = tx.query('(always)').to_a[1]
+      assert_equal(1, middle.id)
+      tx.query('(unique id)').delete!
+      middle.n = 3
+    end
+    assert_equal([{ 'id' => [1], 'n' => [3] }, row], fb.each.to_a)
+    assert_same(row, fb.each.to_a.last)
+  end
+
   def test_rollback_retains_both_references_to_one_map
     row = { 'id' => [1] }
     maps = [row, row]
