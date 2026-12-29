@@ -39,6 +39,9 @@ class Factbase::Matches < Factbase::TermBase
 
   def matched(value, rx)
     value.match?(rx)
+  rescue Encoding::CompatibilityError
+    raise if [value.encoding, rx.encoding].include?(Encoding::BINARY)
+    value.encode(rx.fixed_encoding? ? rx.encoding : Encoding::UTF_8).match?(rx)
   rescue NoMethodError => e
     raise(
       RuntimeError,
@@ -56,6 +59,9 @@ class Factbase::Matches < Factbase::TermBase
   end
 
   def anchored(source)
+    unless source.encoding.ascii_compatible?
+      return anchored(source.encode(Encoding::UTF_8)).encode(source.encoding)
+    end
     depth = 0
     escaped = false
     property = false

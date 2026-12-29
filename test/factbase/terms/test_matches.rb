@@ -9,6 +9,35 @@ require_relative '../../../lib/factbase/terms/matches'
 require_relative '../../test__helper'
 
 class TestMatches < Factbase::Test
+  def test_whole_value_anchors_in_wide_parameters
+    fb = Factbase.new
+    fb.insert.id = 1
+    query = fb.query('(matches $city $pattern)')
+    %w[UTF-16LE UTF-16BE UTF-32BE].each do |enc|
+      pattern = '^Zürich$'.encode(enc).freeze
+      assert_equal(1, query.each(fb, city: 'Zürich'.encode(enc), pattern:).count)
+      assert_equal(0, query.each(fb, city: "Zürich\nBasel".encode(enc), pattern:).count)
+      assert_equal(0, query.each(fb, city: "Bern\nZürich".encode(enc), pattern:).count)
+    end
+  end
+
+  def test_byte_escapes_use_the_pattern_encoding
+    fb = Factbase.new
+    fb.insert.id = 1
+    q = fb.query('(matches $city $pattern)')
+    { 'ISO-8859-1' => ['ü', '\xFC'], 'Windows-31J' => ['あ', '\x82\xA0'] }.each do |enc, (city, pattern)|
+      assert_equal(1, q.each(fb, city: city.encode(enc), pattern: pattern.encode(enc)).count)
+    end
+  end
+
+  def test_matches_across_declared_encodings
+    fb = Factbase.new
+    fb.insert.city = 'Zürich'
+    fb.insert.city = 'Zürich'.encode('ISO-8859-1').freeze
+    assert_equal(2, fb.query('(matches city $re)').each(fb, re: '^Zürich$'.encode('UTF-16LE')).count)
+    assert_equal(2, fb.query("(matches city '^Zürich$')").count)
+  end
+
   def test_regexp_matching
     t = Factbase::Matches.new([:foo, '[a-z]+'])
     assert(t.evaluate(fact('foo' => 'hello'), [], Factbase.new))
