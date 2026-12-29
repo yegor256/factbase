@@ -12,6 +12,7 @@ class Factbase::LazyTaped
   def initialize(origin)
     @origin = origin
     @staged = []
+    @retained = {}.compare_by_identity
     @copied = false
     @copies = {}.compare_by_identity
     @sources = {}.compare_by_identity
@@ -128,11 +129,23 @@ class Factbase::LazyTaped
     _join(other, &:|)
   end
 
+  # Remember the array behind each handle obtained before the first write.
+  def retain(map, key)
+    return if copied? || finished?
+    fields = (@retained[map] ||= {})
+    fields[key] = map[key]
+    fields
+  end
+
   def ensure_copied!
     return if copied?
     @staged = @origin.map do |o|
       o.transform_values(&:dup).tap { |c| _track(c, o) }
     end.concat(@staged)
+    @retained.each do |map, fields|
+      fields.each_key { |key| fields[key] = @copies.fetch(map, map)[key] }
+    end
+    @retained.clear
     @copied = true
   end
 

@@ -92,6 +92,14 @@ class Factbase::LazyTaped
       @copied_map[key]
     end
 
+    def retain(key)
+      @lazy_taped.retain(@origin, key)
+    end
+
+    def restored?
+      @lazy_taped.finished? && @lazy_taped.source_of(@copied_map).nil?
+    end
+
     def tracking_id
       @copied_map ? @copied_map.object_id : @origin.object_id
     end
