@@ -90,13 +90,28 @@ class Factbase::Query
   # same question twice (#694).
   #
   # @param [Factbase] fb The factbase to delete from
+  # @param [Array] guards Checks to run on the surviving maps before committing a deletion
   # @return [Integer] Total number of facts deleted
-  def delete!(fb = @fb)
+  def delete!(fb = @fb, guards: [])
+    return remove(@maps, fb) if guards.empty?
+    after = @maps.to_a.dup
+    decisions = []
+    deleted = remove(after, fb) { |drop| decisions << drop }
+    return 0 if deleted.zero?
+    guards.each { |guard| guard.call(after) }
+    drops = decisions.each
+    @maps.delete_if { drops.next }
+    deleted
+  end
+
+  private
+
+  def remove(maps, fb)
     @term.forget
     deleted = 0
     maybe = (@term.predict(@maps, fb, Factbase::Tee.new({}, {})) || @maps).to_a.dup
     before = @maps.to_a.dup
-    @maps.delete_if do |m|
+    maps.delete_if do |m|
       original = @maps.source_of(m) if @maps.respond_to?(:source_of)
       pos =
         maybe.index do |candidate|
@@ -105,13 +120,12 @@ class Factbase::Query
         end
       d = !pos.nil? && @term.evaluate(Factbase::Accum.new(Factbase::Fact.new(m), {}, false), before, fb)
       maybe.delete_at(pos) if d
+      yield(d) if block_given?
       deleted += 1 if d
       d
     end
     deleted
   end
-
-  private
 
   # Make sure that the factbase is not a +Hash+ of query parameters.
   # @param [Factbase] fb The factbase

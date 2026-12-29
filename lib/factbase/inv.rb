@@ -117,8 +117,8 @@ class Factbase::Inv
       @query.one(fb, params)
     end
 
-    def delete!(fb = @fb)
-      @query.delete!(fb)
+    def delete!(fb = @fb, **)
+      @query.delete!(fb, **)
     end
   end
 end

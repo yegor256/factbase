@@ -229,6 +229,82 @@ class TestRules < Factbase::Test
     assert_raises(ArgumentError) { rules.insert.bar = 1 }
   end
 
+  def test_direct_delete_cannot_orphan_a_child
+    base = Factbase.new
+    base.insert.id = 1
+    child = base.insert
+    child.id = 2
+    child.parent = 1
+    base.query(%q{(defn has_parent_row "fb.each.any? { |m| m.fetch('id').include?(fact.parent) }")}).one
+    rules = Factbase::Rules.new(base, '(when (exists parent) (has_parent_row))')
+    assert_raises(ArgumentError) { rules.query('(eq id 1)').delete! }
+    assert_equal([1, 2], base.query('(always)').each.map(&:id))
+    assert_equal(1, rules.query('(eq id 2)').delete!)
+    assert_equal(1, base.size)
+  ensure
+    Factbase.new.query('(undef has_parent_row)').one
+  end
+
+  def test_direct_delete_checks_aggregates_over_the_remaining_rows
+    base = Factbase.new
+    [1, 2, 3].each { |id| base.insert.id = id }
+    rules = Factbase::Rules.new(base, '(gte (agg (always) (count)) 2)')
+    assert_equal(1, rules.query('(eq id 2)').delete!)
+    assert_raises(ArgumentError) { rules.query('(eq id 3)').delete! }
+    assert_equal([1, 3], base.query('(always)').each.map(&:id))
+  end
+
+  def test_direct_indexed_delete_checks_the_result_before_recording_churn
+    base = Factbase.new
+    [1, 2].each { |id| base.insert.id = id }
+    tally = Factbase::Tallied.new(Factbase::IndexedFactbase.new(base))
+    base.query('(defn keep_pair "fb.size >= 2")').one
+    rules = Factbase::Rules.new(tally, '(keep_pair)', uid: 'id')
+    assert_equal(1, rules.query('(eq id 1)').each.count)
+    assert_raises(ArgumentError) { rules.query('(eq id 1)').delete! }
+    assert_equal(1, rules.query('(eq id 1)').each.count)
+    assert_equal(0, tally.churn.deleted)
+  ensure
+    Factbase.new.query('(undef keep_pair)').one
+  end
+
+  def test_direct_delete_preserves_the_position_of_a_repeated_row
+    first = { 'id' => [1] }
+    maps = [first, { 'id' => [2] }, first]
+    rules = Factbase::Rules.new(Factbase.new(maps), '(exists id)')
+    assert_equal(2, rules.query('(unique id)').delete!)
+    assert_equal(1, maps.size)
+    assert_same(first, maps.first)
+    assert_equal(0, rules.query('(eq id 3)').delete!)
+  end
+
+  def test_only_the_transaction_view_defers_a_deletion
+    base = Factbase.new
+    [1, 2, 3].each { |id| base.insert.id = id }
+    rules = Factbase::Rules.new(base, '(gte (agg (always) (count)) 2)')
+    query = nil
+    rules.txn do
+      assert_raises(ArgumentError) { rules.query('(gt id 1)').delete! }
+      query = rules.query('(eq id 2)')
+    end
+    assert_equal(1, query.delete!)
+    assert_equal([1, 3], base.query('(always)').each.map(&:id))
+  end
+
+  def test_transaction_can_replace_a_deleted_row_before_validation
+    base = Factbase.new
+    base.query('(defn replace_pair "fb.size >= 2")').one
+    rules = Factbase::Rules.new(base, '(replace_pair)')
+    rules.txn { |tx| [1, 2].each { |id| tx.insert.id = id } }
+    rules.txn do |tx|
+      assert_equal(1, tx.query('(eq id 1)').delete!)
+      tx.insert.id = 3
+    end
+    assert_equal([2, 3], rules.query('(always)').each.map(&:id))
+  ensure
+    Factbase.new.query('(undef replace_pair)').one
+  end
+
   def test_rejects_a_deletion_that_leaves_a_dangling_reference
     rule = '(when (exists parent) (gt (agg (eq id $parent) (count)) 0))'
     [nil, 'id'].each do |uid|

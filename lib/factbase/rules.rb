@@ -59,17 +59,14 @@ class Factbase::Rules
   end
 
   def txn
-    before = @check
-    later = Later.new(@uid, before)
-    @check = later
+    later = Later.new(@uid, @check)
     @fb.txn do |fbt|
       churn = Factbase::Churn.new
       begin
         catch(:commit) do
-          yield(Factbase::Tallied.new(Factbase::Rules.new(fbt, @rules, @check, uid: @uid), churn))
+          yield(Factbase::Tallied.new(Factbase::Rules.new(fbt, @rules, later, uid: @uid), churn))
         end
       ensure
-        @check = before
         later.finish
       end
       unless churn.zero?
@@ -80,8 +77,6 @@ class Factbase::Rules
         end
       end
     end
-  ensure
-    @check = before
   end
 
   # Fact decorator.
@@ -146,8 +141,19 @@ class Factbase::Rules
       @query.one(fb, params)
     end
 
-    def delete!(fb = @fb)
-      @query.delete!(fb)
+    def delete!(fb = @fb, guards: [])
+      guards += [method(:validate)] unless @check.is_a?(Later) && @check.active?
+      return @query.delete!(fb) if guards.empty?
+      @query.delete!(fb, guards:)
+    end
+
+    private
+
+    def validate(remaining)
+      after = Factbase.new(remaining)
+      after.each do |map|
+        @check.it(Factbase::Accum.new(Factbase::Fact.new(map), {}, false), after) { remaining }
+      end
     end
   end
 
@@ -161,20 +167,21 @@ class Factbase::Rules
 
     def it(fact, fb)
       term = Factbase::Syntax.new(@expr).to_term
-      result = term.evaluate(fact, [], fb)
+      maps = block_given? ? yield : []
+      result = term.evaluate(fact, maps, fb)
       unless result.is_a?(TrueClass) || result.is_a?(FalseClass)
         raise(ArgumentError, "Unexpected evaluation result of type #{result.class}, must be Boolean at #{term}")
       end
       return if result
       text = (@expr.length > 32 ? "#{@expr[0..31]}..." : @expr).inspect
-      failed = Check.failed(term, fact, fb)
+      failed = Check.failed(term, fact, fb, maps)
       text = "#{failed} of the #{text}" unless failed.nil? || failed.to_s == term.to_s
       raise(ArgumentError, "The fact doesn't match the #{text} rule: #{fact}")
     end
 
-    def self.failed(term, fact, fb)
+    def self.failed(term, fact, fb, maps = [])
       return term unless term.op == :and
-      term.operands.find { |operand| !operand.evaluate(fact, [], fb) }
+      term.operands.find { |operand| !operand.evaluate(fact, maps, fb) }
     end
   end
 
@@ -191,12 +198,16 @@ class Factbase::Rules
 
     # Make every next check go to the real one, since the transaction is over
     # and a fact inserted in it may still be written to.
+    def active?
+      !@finished
+    end
+
     def finish
       @finished = true
     end
 
-    def it(fact, fb)
-      return @after.it(fact, fb) if @finished
+    def it(fact, fb, &)
+      return @after.it(fact, fb, &) if @finished
       return if @uid.nil?
       a = fact[@uid]
       return if a.nil?
