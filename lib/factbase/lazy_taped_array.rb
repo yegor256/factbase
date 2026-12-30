@@ -50,6 +50,7 @@ class Factbase::LazyTaped
       @taped_hash.ensure_copied_map
       @added.append(@taped_hash.tracking_id)
       @taped_hash.get_copied_array(@key) << item
+      self
     end
 
     def uniq!
