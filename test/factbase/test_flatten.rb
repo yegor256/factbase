@@ -34,6 +34,36 @@ class TestFlatten < Factbase::Test
     )
   end
 
+  def test_compares_every_value_of_a_sorter_in_order
+    maps = [
+      { 'version' => [1, 10], 'name' => ['next'] },
+      { 'version' => [1, 2, 3], 'name' => ['first'] },
+      { 'version' => [1, 2], 'name' => ['short'] },
+      { 'version' => [1], 'name' => ['major'] },
+      { 'version' => [1, 2, 2], 'name' => ['patch'] },
+      { 'version' => [1, 2, 3], 'name' => ['second'] }
+    ]
+    rows = Factbase::Flatten.new(maps, 'version').it
+    assert_equal(%w[major short patch first second next], rows.map { |m| m['name'] })
+    assert_equal([1, [1, 2], [1, 2, 2], [1, 2, 3], [1, 2, 3], [1, 10]], rows.map { |m| m['version'] })
+    assert_equal([1], maps[3]['version'])
+  end
+
+  def test_preserves_the_position_of_each_component_when_sorting
+    early = Time.utc(2026, 6, 1)
+    late = early + 1
+    maps = [
+      { 'key' => ['b', 1] },
+      { 'key' => %w[a z] },
+      { 'key' => ['a', late] },
+      { 'key' => ['a', early] },
+      { 'key' => ['a', 2] }
+    ]
+    rows = Factbase::Flatten.new(maps, 'key').it
+    assert_equal([['a', 2], ['a', early], ['a', late], %w[a z], ['b', 1]], rows.map { |m| m['key'] })
+    assert_equal(['b', 1], maps.first['key'])
+  end
+
   def test_sorts_numbers_in_their_own_order
     assert_equal(
       [1, 2, 10],
