@@ -41,7 +41,7 @@ class Factbase::CachedQuery
     return to_enum(__method__, fb, params) unless block_given?
     invalidate_if_dirty!
     c = 0
-    key = "each #{fb.object_id} #{@origin}"
+    key = "each #{@fb.object_id} #{fb.object_id} #{@origin}"
     if @cacheable && !@cache[key].nil?
       @cache[key].each do |f|
         c += 1
@@ -66,7 +66,7 @@ class Factbase::CachedQuery
   def one(fb = @fb, params = {})
     invalidate_if_dirty!
     return @origin.one(fb, params) unless @cacheable
-    key = "one: #{@origin} #{params}"
+    key = "one: #{@fb.object_id} #{@origin} #{params}"
     @cache[key] = @origin.one(fb, params) unless @cache.key?(key)
     @cache[key]
   end
