@@ -134,6 +134,38 @@ class TestTaped < Factbase::Test
     assert_equal([20], values)
   end
 
+  def test_iterates_taped_values_without_leaking_strings
+    row = { 'name' => [+'one', +'two'] }
+    tape = Factbase::Taped.new([row])
+    rows = tape.each
+    assert_kind_of(Enumerator, rows)
+    entries = rows.first['name'].each
+    assert_kind_of(Enumerator, entries)
+    assert_equal(%w[one two], entries.to_a)
+    assert_raises(FrozenError) { entries.first.replace('other') }
+    assert_equal(%w[one two], row['name'])
+    assert_empty(tape.added)
+  end
+
+  def test_records_the_append_after_iterating_the_values
+    row = { 'rank' => [1, 2] }
+    tape = Factbase::Taped.new([row])
+    ranks = tape.each.first['rank']
+    later = ranks.each
+    assert_equal([1, 2], later.to_a)
+    seen = []
+    wrapper = ranks.each { |rank| seen << rank }
+    assert_equal([1, 2], seen)
+    assert_same(ranks, wrapper)
+    assert_empty(tape.added)
+    wrapper << 3
+    assert_equal([1, 2, 3], later.to_a)
+    assert_equal([1, 2, 3], row['rank'])
+    assert_equal([row.object_id], tape.added)
+    assert_empty(tape.inserted)
+    assert_empty(tape.deleted)
+  end
+
   def test_sorts_hash_without_block
     seed = Random.new_seed
     rnd = Random.new(seed)
