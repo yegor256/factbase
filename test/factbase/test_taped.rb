@@ -35,6 +35,18 @@ class TestTaped < Factbase::Test
     refute(base.each.first['x'].any?(nil))
   end
 
+  def test_chained_insertions_keep_the_id_log_intact
+    tape = Factbase::Taped.new([])
+    first = { 'x' => [7] }
+    last = { 'x' => [9] }
+    assert_same(tape, tape << first << last)
+    assert_equal([first, last], tape.to_a)
+    assert_equal([first.object_id, last.object_id], tape.inserted)
+    assert_same(last, tape.find_by_object_id(last.object_id))
+    assert_empty(tape.added)
+    assert_empty(tape.deleted)
+  end
+
   def test_tracks_insertion
     t = Factbase::Taped.new([])
     t << {}

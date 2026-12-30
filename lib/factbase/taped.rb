@@ -47,6 +47,7 @@ class Factbase::Taped
   def <<(map)
     @origin << map
     @inserted.append(map.object_id)
+    self
   end
 
   def each

@@ -78,6 +78,7 @@ class Factbase::LazyTaped
     @staged << map
     _track(map, map)
     @inserted.append(map.object_id)
+    self
   end
 
   def each
