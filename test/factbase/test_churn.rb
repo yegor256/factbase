@@ -95,6 +95,31 @@ class TestChurn < Factbase::Test
     assert_equal('4i/8d/49a', (c1 + c2).to_s)
   end
 
+  def test_retry_after_a_bad_deletion_count
+    churn = Factbase::Churn.new
+    assert_raises(TypeError) { churn.append(1, nil, 3) }
+    assert_predicate(churn, :zero?)
+    assert_equal(0, churn.to_i)
+    churn.append(1, 2, 3)
+    assert_equal(1, churn.inserted)
+    assert_equal(2, churn.deleted)
+    assert_equal(3, churn.added)
+  end
+
+  def test_retry_after_a_bad_addition_count
+    churn = Factbase::Churn.new(1, 2, 3)
+    [nil, '6'].each do |invalid|
+      assert_raises(TypeError) { churn.append(4, 5, invalid) }
+      assert_equal('1i/2d/3a', churn.to_s)
+      assert_equal(6, churn.to_i)
+    end
+    assert_equal(9, churn.append(4, 5, 6))
+    assert_equal(5, churn.inserted)
+    assert_equal(7, churn.deleted)
+    assert_equal(9, churn.added)
+    assert_equal(21, churn.to_i)
+  end
+
   def test_reads_the_counters_under_the_lock_of_append
     churn = Factbase::Churn.new
     churn.append(1, 1, 1)

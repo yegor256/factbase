@@ -49,9 +49,10 @@ class Factbase::Churn
 
   def append(ins, del, add)
     @mutex.synchronize do
-      @inserted += ins
-      @deleted += del
-      @added += add
+      totals = [@inserted + ins, @deleted + del, @added + add]
+      @inserted = totals[0]
+      @deleted = totals[1]
+      @added = totals[2]
     end
   end
 
