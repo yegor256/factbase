@@ -13,6 +13,20 @@ require_relative '../../test__helper'
 # Copyright:: Copyright (c) 2024-2026 Yegor Bugayenko
 # License:: MIT
 class TestNth < Factbase::Test
+  def test_reads_a_transaction_page_with_nth
+    fb = Factbase.new([{}, { 'tag' => ['red'] }, { 'tag' => %w[blue green] }])
+    fb.txn do |tx|
+      page = tx.each.to_a.drop(1)
+      result = Factbase::Nth.new([1, :tag]).evaluate(fact, page, tx)
+      assert_instance_of(Array, result)
+      assert_equal(%w[blue green], result)
+      values = tx.query('(nth 1 tag)', page).one
+      assert_equal(result, values)
+      values.clear
+      assert_equal(result, tx.query('(nth 1 tag)', page).one)
+    end
+  end
+
   def test_nth
     assert_equal(
       %w[2 3],
