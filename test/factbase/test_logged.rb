@@ -197,6 +197,37 @@ class TestLogged < Factbase::Test
     assert_equal(2, Factbase::Logged.new(fb, Loog::NULL).query('(always)').each(&:to_s))
   end
 
+  # A query adapter that violates the count contract.
+  class InvalidCounts
+    def each(_fb, _params, &)
+      [].each(&)
+    end
+
+    def delete!(_fb)
+      false
+    end
+  end
+
+  def test_names_the_query_that_returned_a_bad_deletion_count
+    origin = Factbase.new
+    origin.define_singleton_method(:query) { |_term, _maps| InvalidCounts.new }
+    log = Loog::Buffer.new
+    query = Factbase::Logged.new(origin, log).query('(always)')
+    error = assert_raises(StandardError) { query.delete! }
+    assert_includes(error.message, '(always)')
+    assert_includes(error.message, "delete! of #{InvalidCounts} returned FalseClass")
+    refute_includes(log.to_s, 'nothing deleted')
+  end
+
+  def test_names_the_query_that_returned_a_bad_iteration_count
+    origin = Factbase.new
+    origin.define_singleton_method(:query) { |_term, _maps| InvalidCounts.new }
+    query = Factbase::Logged.new(origin, Loog::NULL).query('(always)')
+    error = assert_raises(StandardError) { query.each(&:to_s) }
+    assert_includes(error.message, '(always)')
+    assert_includes(error.message, "each() of #{InvalidCounts} returned Array")
+  end
+
   def test_returns_int_when_empty
     assert_equal(0, Factbase::Logged.new(Factbase.new, Loog::NULL).query('(always)').each(&:to_s))
   end

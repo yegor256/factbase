@@ -211,11 +211,15 @@ class Factbase::Logged
       r = nil
       mono = Process.clock_gettime(Factbase::Logged::MONO)
       before = total
+      qry = nil
       tail =
         Factbase::Logged.elapsed do
-          r = @fb.query(@term, @maps).delete!(fb)
+          qry = @fb.query(@term, @maps)
+          r = qry.delete!(fb)
         end
-      raise(StandardError, ".delete! of #{@term.class} returned #{r.class}") unless r.is_a?(Integer)
+      unless r.is_a?(Integer)
+        raise(StandardError, ".query(#{@termtext.inspect}).delete! of #{qry.class} returned #{r.class}")
+      end
       if before.zero?
         @tube.say(mono, "There were no facts, nothing deleted by #{@term} #{tail}")
       elsif r.zero?
