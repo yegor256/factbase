@@ -164,7 +164,7 @@ class Factbase::Logged
     end
 
     def to_s
-      @termtext
+      @termtext.dup
     end
 
     def each(fb = @fb, params = {}, &)

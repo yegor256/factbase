@@ -41,6 +41,39 @@ class TestLogged < Factbase::Test
     end
   end
 
+  def test_keeps_the_logged_query_text
+    log = Loog::Buffer.new
+    fb = Factbase::Logged.new(Factbase.new, log)
+    fb.insert.x = 42
+    query = fb.query('(eq x 42)')
+    query.to_s << ' (preview)'
+    assert_equal([42], query.map(&:x))
+    assert_equal('(eq x 42)', query.to_s)
+    assert_includes(log.to_s, '(eq x 42)')
+    refute_includes(log.to_s, '(preview)')
+  end
+
+  def test_keeps_logged_rows_distinct
+    fb = Factbase::CachedFactbase.new(Factbase::Logged.new(Factbase.new, Loog::NULL))
+    fb.insert.x = 1
+    fb.insert.x = 2
+    first = fb.query('(eq x 1)')
+    second = fb.query('(eq x 2)')
+    assert_equal([1], first.map(&:x))
+    second.to_s.replace(first.to_s)
+    assert_equal([2], second.map(&:x))
+  end
+
+  def test_keeps_logged_counts_distinct
+    fb = Factbase::CachedFactbase.new(Factbase::Logged.new(Factbase.new, Loog::NULL))
+    fb.insert.x = 1
+    all = fb.query('(agg (always) (count))')
+    none = fb.query('(agg (absent x) (count))')
+    assert_equal(1, all.one)
+    none.to_s.replace(all.to_s)
+    assert_equal(0, none.one)
+  end
+
   def test_simple_setting
     fb = Factbase::Logged.new(Factbase.new, Loog::NULL)
     fb.insert
