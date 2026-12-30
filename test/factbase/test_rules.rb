@@ -77,6 +77,41 @@ class TestRules < Factbase::Test
     end
   end
 
+  def test_refuses_a_nil_origin_when_building_rules
+    assert_includes(assert_raises(ArgumentError) { Factbase::Rules.new(nil, '(always)') }.message, 'fb')
+  end
+
+  def test_refuses_nil_rules_even_with_an_explicit_check
+    fb = Factbase.new
+    check = Factbase::Rules::Check.new('(always)')
+    assert_includes(assert_raises(ArgumentError) { Factbase::Rules.new(fb, nil, check) }.message, 'rules')
+  end
+
+  def test_distinguishes_an_omitted_check_from_nil
+    fb = Factbase.new
+    rule = '(not (exists blocked))'
+    assert_includes(assert_raises(ArgumentError) { Factbase::Rules.new(fb, rule, nil) }.message, 'check')
+    fact = Factbase::Rules.new(fb, rule).insert
+    fact.name = 'ready'
+    assert_raises(ArgumentError) { fact.blocked = 1 }
+    assert_equal(['ready'], fb.query('(absent blocked)').each.map(&:name))
+  end
+
+  def test_applies_the_supplied_check_on_a_write
+    fb = Factbase.new
+    seen = []
+    check = Object.new
+    check.define_singleton_method(:it) do |candidate, database|
+      seen << [candidate.name, database.size]
+      raise(ArgumentError, 'blocked name') if candidate.name == 'closed'
+    end
+    wrapped = Factbase::Rules.new(fb, '(always)', check)
+    wrapped.insert.name = 'ready'
+    assert_raises(ArgumentError) { wrapped.insert.name = 'closed' }
+    assert_equal([['ready', 1], ['closed', 2]], seen)
+    assert_equal(['ready'], fb.query('(exists name)').each.map(&:name))
+  end
+
   def test_to_string
     f = Factbase::Rules.new(Factbase.new, '(when (exists a) (exists b))').insert
     f.foo = 42
