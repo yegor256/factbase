@@ -56,10 +56,14 @@ class Factbase::SyncFactbase
     try_lock { @origin.export }
   end
 
-  # Import from a chain of bytes.
+  # Import from a chain of bytes. An array result has its own membership,
+  # with the same fact maps as the original result.
   # @param [String] bytes Binary string to import
   def import(bytes)
-    try_lock { @origin.import(bytes) }
+    try_lock do
+      result = @origin.import(bytes)
+      result.is_a?(Array) ? result.dup : result
+    end
   end
 
   # Convert a query to a term.
