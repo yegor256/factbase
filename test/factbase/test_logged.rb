@@ -178,6 +178,38 @@ class TestLogged < Factbase::Test
     assert_includes(log.to_s, '(slow!)', log)
   end
 
+  def test_invalid_tolerance_cannot_leave_an_insert_behind
+    origin = Factbase.new
+    log = Recorder.new
+    error = assert_raises(ArgumentError) { Factbase::Logged.new(origin, log, time_tolerate: '0.5').insert }
+    assert_includes(error.message, 'time_tolerate')
+    assert_includes(error.message, 'seconds')
+    assert_equal(0, origin.size)
+    assert_empty(log.lines)
+  end
+
+  def test_rejects_an_incomparable_tolerance_before_the_first_message
+    [nil, false, Complex(1, 2)].each do |value|
+      assert_raises(ArgumentError) { Factbase::Logged::Tube.new(Loog::NULL, time_tolerate: value) }
+    end
+  end
+
+  def test_custom_tube_owns_its_own_tolerance
+    log = Recorder.new
+    origin = Factbase.new
+    Factbase::Logged.new(origin, tube: Factbase::Logged::Tube.new(log), time_tolerate: nil).insert
+    assert_equal(1, origin.size)
+    assert_equal(1, log.lines.size)
+  end
+
+  def test_accepts_a_fractional_number_of_seconds
+    log = Recorder.new
+    Factbase::Logged::Tube.new(log, time_tolerate: Rational(1, 2)).say(
+      Process.clock_gettime(Factbase::Logged::MONO) - 1, 'read'
+    )
+    assert_equal([[:warn, 'read (slow!)']], log.lines)
+  end
+
   def test_logs_a_slow_operation_as_a_warning
     log = Recorder.new
     Factbase::Logged.new(Factbase.new, log, time_tolerate: 0).insert
