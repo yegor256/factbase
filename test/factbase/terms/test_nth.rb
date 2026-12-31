@@ -32,6 +32,17 @@ class TestNth < Factbase::Test
     end
   end
 
+  def test_reads_staged_values_at_both_positions
+    fb = Factbase.new
+    fb.insert.id = 1
+    fb.insert.id = 2
+    fb.txn do |fbt|
+      fbt.query('(always)').each { |f| f.staged = f.id * 10 }
+      assert_equal([10], fbt.query('(first staged)').one)
+      assert_equal([20], fbt.query('(nth 1 staged)').one)
+    end
+  end
+
   def test_refuses_a_negative_position
     t = Factbase::Nth.new([-1, :letter])
     e =
@@ -87,6 +98,18 @@ class TestNth < Factbase::Test
     v[0] = 99
     assert_equal([10, 20], f['x'])
     assert_equal(10, f.x)
+  end
+
+  def test_imported_string_values_are_frozen
+    source = Factbase.new
+    source.insert.name = 'Other'
+    source.insert.name = 'Alice'
+    fb = Factbase.new
+    fb.import(source.export)
+    values = fb.query('(nth 1 name)').one
+    assert_equal(['Alice'], values)
+    assert_raises(FrozenError) { values.first.replace('Bob') }
+    assert_equal('Alice', fb.query('(always)').to_a.last.name)
   end
 
   def test_evaluating_nth_returns_duplicate_of_array
