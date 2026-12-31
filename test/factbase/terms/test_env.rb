@@ -44,6 +44,22 @@ class TestEnv < Factbase::Test
     assert_nil(Factbase::Env.new(['FOO', :also_missing]).evaluate(fact, [], Factbase.new))
   end
 
+  def test_editing_a_fallback_does_not_change_the_query_parameter
+    key = 'FACTBASE_ENV_TEST_DEFAULT'
+    old = ENV.delete(key)
+    fb = Factbase.new
+    fb.insert
+    query = fb.query('(env $key $path)')
+    params = { key: [key], path: [+'reports'] }
+    query.one(fb, params) << '/today'
+    assert_equal(['reports'], params[:path])
+    assert_equal('reports', query.one(fb, params))
+    ENV.store(key, 'archive')
+    assert_equal('archive', query.one(fb, params))
+  ensure
+    ENV[key] = old
+  end
+
   def test_default_as_integer
     ENV.delete('FOO')
     res = Factbase::Env.new(['FOO', 80]).evaluate(fact, [], Factbase.new)
