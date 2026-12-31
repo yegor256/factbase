@@ -7,6 +7,7 @@ require 'elapsed'
 require 'loog'
 require 'timeout'
 require_relative '../../../lib/factbase'
+require_relative '../../../lib/factbase/cached/cached_factbase'
 require_relative '../../../lib/factbase/indexed/indexed_factbase'
 require_relative '../../test__helper'
 
@@ -24,6 +25,40 @@ class TestIndexedFactbase < Factbase::Test
     end
     refute_empty(origin.query('(exists bar)').each.to_a)
     refute_empty(fb.query('(exists bar)').each.to_a)
+  end
+
+  def test_transaction_queries_notice_writes_through_an_enumerated_map
+    [
+      Factbase.new,
+      Factbase::IndexedFactbase.new(Factbase.new),
+      Factbase::CachedFactbase.new(Factbase.new),
+      Factbase::IndexedFactbase.new(Factbase::CachedFactbase.new(Factbase.new))
+    ].each do |fb|
+      fb.insert.tag = 17
+      fb.txn do |tx|
+        row = tx.each.first
+        labels = row['tag']
+        30.upto(31) do |number|
+          query = tx.query("(eq tag #{number})")
+          assert_equal(0, query.count)
+          labels << number
+          assert_equal(1, query.count, fb.class.to_s)
+        end
+        assert_equal(0, tx.query('(exists stale)').count)
+        row['stale'] = ['who']
+        assert_equal(1, tx.query('(exists stale)').count)
+        row.delete('stale')
+        assert_equal(0, tx.query('(exists stale)').count)
+        raise(Factbase::Rollback)
+      end
+      assert_equal([17], fb.query('(always)').first['tag'])
+      fb.txn do |tx|
+        assert_equal(0, tx.query('(eq tag 31)').count)
+        tx.each { |row| row['tag'] << 31 }
+        assert_equal(1, tx.query('(eq tag 31)').count)
+      end
+      assert_equal([17, 31], fb.query('(always)').first['tag'])
+    end
   end
 
   def test_queries_after_update_in_txn

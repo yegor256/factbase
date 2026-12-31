@@ -30,6 +30,15 @@ class Factbase::CachedFactbase
     @cache = cache
   end
 
+  # Keep lookups current when a caller edits a transaction map directly.
+  def each
+    return to_enum(__method__) unless block_given?
+    super do |map|
+      map.watch(@cache) if map.respond_to?(:watch)
+      yield(map)
+    end
+  end
+
   # Insert a new fact and return it.
   # @return [Factbase::Fact] The fact just inserted
   def insert
