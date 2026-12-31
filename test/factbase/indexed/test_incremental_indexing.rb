@@ -64,6 +64,20 @@ class TestIncrementalIndexing < Factbase::Test
     assert_equal(1, fb.query('(exists bar)').each.to_a.size)
   end
 
+  def test_transaction_refreshes_index_after_adding_a_property
+    idx = {}
+    fb = Factbase::IndexedFactbase.new(Factbase.new, idx)
+    fb.insert.foo = 42
+    assert_equal([42], fb.query('(eq foo 42)').each.map(&:foo))
+    refute_empty(idx)
+    fb.txn do |fbt|
+      fbt.query('(eq foo 42)').each { |f| f.bar = 7 }
+      assert_nil(fb.query('(eq foo 42)').each.first['bar'])
+    end
+    assert_empty(idx)
+    assert_equal([7], fb.query('(eq foo 42)').each.map(&:bar))
+  end
+
   def test_transaction_clears_index_on_delete
     idx = {}
     fb = Factbase::IndexedFactbase.new(Factbase.new, idx)
