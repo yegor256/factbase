@@ -52,6 +52,7 @@ class Factbase::IndexedLt
   # @param [Array<Object>] values The values of the parameter, if any
   # @return [Object, nil] The value to compare with
   def bounded(values)
+    return if values.is_a?(Array) && values.any? { |v| v.is_a?(Symbol) || !_scalar?(v) }
     values&.max
   rescue ArgumentError
     nil
