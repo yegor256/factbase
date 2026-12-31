@@ -46,6 +46,36 @@ class TestTallied < Factbase::Test
     assert_equal(0, Factbase::Tallied.new(Factbase.new).query('(gt foo 1)').each.to_a.size)
   end
 
+  def test_rejects_a_missing_churn_before_deleting_rows
+    origin = Factbase.new
+    origin.insert.status = 'ready'
+    origin.insert.status = 'old'
+    assert_raises(ArgumentError) do
+      Factbase::Tallied.new(origin, nil).query("(eq status 'old')").delete!
+    end
+    assert_equal(%w[ready old], origin.query('(always)').each.map(&:status))
+  end
+
+  def test_rejects_a_counter_without_append_at_construction
+    origin = Factbase.new
+    origin.insert.status = 'ready'
+    error = assert_raises(ArgumentError) { Factbase::Tallied.new(origin, Object.new) }
+    assert_includes(error.message, 'churn')
+    assert_includes(error.message, 'append')
+    assert_equal(1, origin.size)
+  end
+
+  def test_accepts_a_separate_recorder_for_direct_changes
+    changes = []
+    recorder = Object.new
+    recorder.define_singleton_method(:append) { |ins, del, add| changes << [ins, del, add] }
+    fb = Factbase::Tallied.new(Factbase.new, recorder)
+    fb.insert.status = 'ready'
+    assert_equal(1, fb.query("(eq status 'ready')").delete!)
+    assert_equal([[1, 0, 0], [0, 0, 1], [0, 1, 0]], changes)
+    assert_same(recorder, fb.churn)
+  end
+
   def test_counts_simple_changes
     fb = Factbase::Tallied.new(Factbase.new)
     fb.insert.bar = 3

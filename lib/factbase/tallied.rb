@@ -20,6 +20,7 @@ class Factbase::Tallied
 
   def initialize(fb, churn = Factbase::Churn.new)
     raise(ArgumentError, 'The "fb" is nil') if fb.nil?
+    raise(ArgumentError, 'The "churn" must respond to append') unless churn.respond_to?(:append)
     @fb = fb
     @churn = churn
   end
