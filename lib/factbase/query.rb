@@ -48,7 +48,7 @@ class Factbase::Query
     return to_enum(__method__, fb, params) unless block_given?
     @term.forget
     yielded = 0
-    params = params.transform_keys(&:to_s) if params.is_a?(Hash)
+    params = bindings(params)
     maybe = @term.predict(@maps, fb, Factbase::Tee.new({}, params))
     maybe ||= @maps unless maybe.equal?(@maps)
     maybe.each do |m|
@@ -73,7 +73,7 @@ class Factbase::Query
   def one(fb = @fb, params = {})
     fb = factbase(fb)
     @term.forget
-    params = params.transform_keys(&:to_s) if params.is_a?(Hash)
+    params = bindings(params)
     r = @term.evaluate(Factbase::Tee.new(Factbase::Fact.new({}), params), @maps, fb)
     unless %w[String Integer Float TrueClass FalseClass Time Array NilClass].include?(r.class.to_s)
       raise(StandardError, "Incorrect type #{r.class} returned by #{@term}")
@@ -119,5 +119,17 @@ class Factbase::Query
   def factbase(fb)
     raise(ArgumentError, 'A factbase is expected, not a Hash, pass the params after it') if fb.is_a?(Hash)
     fb
+  end
+
+  # Resolve the names exposed as +$name+ without discarding an earlier binding.
+  # @param [Object] params Parameters or an enclosing query context
+  # @return [Object] A hash with string keys or the original context
+  def bindings(params)
+    return params unless params.is_a?(Hash)
+    params.each_with_object({}) do |(name, value), bound|
+      key = name.to_s
+      raise(ArgumentError, "Duplicate query parameter '$#{key}'") if bound.key?(key)
+      bound[key] = value
+    end
   end
 end
