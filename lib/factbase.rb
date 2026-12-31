@@ -90,7 +90,8 @@ class Factbase
   # Constructor.
   # @param [Array<Hash>] maps Array of facts to start with
   # Symbol property keys are converted to Strings in copies of their maps.
-  # Maps that already use String keys retain their original identity.
+  # Maps with defaults are copied so missing properties stay absent.
+  # Ordinary String-keyed maps retain their original identity.
   def initialize(maps = [])
     @maps = normalize(maps)
   end
@@ -280,6 +281,7 @@ class Factbase
   # for details.
   #
   # @param [String] bytes Binary string to import
+  # @yieldparam [Integer] count Number of facts appended by this import
   def import(bytes)
     raise(StandardError, 'The input is nil, cannot load a factbase') if bytes.nil?
     raise(StandardError, 'Empty input, cannot load a factbase') if bytes.empty?
@@ -292,12 +294,13 @@ class Factbase
     unless data.is_a?(Array) && data.all?(Hash)
       raise(StandardError, 'The input is not a valid factbase: expected an array of maps')
     end
-    @maps.concat(validated(normalize(data)))
+    @maps.concat(validated(normalize(data))).tap { yield(data.size) if block_given? }
   end
 
   private
 
   # Check every property of normalized maps the way a +Fact+ checks a write.
+  # For an empty list, a temporary write checks the name without changing the imported map.
   # @param [Array<Hash>] maps Maps with String property names
   # @return [Array<Hash>] The same maps, if all their properties are valid
   def validated(maps)
@@ -305,25 +308,29 @@ class Factbase
     maps.each do |map|
       fact = Factbase::Fact.new({})
       map.each do |key, values|
-        unless key.is_a?(String) && values.is_a?(Array) && !values.empty?
-          raise(ArgumentError, 'expected string properties with non-empty arrays of values')
+        unless key.is_a?(String) && values.is_a?(Array)
+          raise(ArgumentError, 'expected string properties with arrays of values')
         end
-        values.each { |value| fact.__send__("#{key}=", value) }
+        fact.method_missing("#{key}=", true) if values.empty?
+        values.each { |value| fact.method_missing("#{key}=", value) }
       end
     end
   rescue ArgumentError => e
     raise(StandardError, "The input is not a valid factbase: #{e.message}")
   end
 
-  # Normalize Symbol property keys without changing the caller's maps.
+  # Normalize Symbol keys and Hash defaults without changing the caller's maps.
   # @param [Array<Hash>, Object] maps Maps or a transaction collection
   # @return [Array<Hash>, Object] Maps with String property names
   def normalize(maps)
     return maps unless maps.is_a?(Array)
-    symbolic = ->(map) { map.is_a?(Hash) && map.keys.any?(Symbol) }
-    return maps unless maps.any?(&symbolic)
+    special =
+      lambda do |map|
+        map.is_a?(Hash) && (map.keys.any?(Symbol) || !map.default_proc.nil? || !map.default.nil?)
+      end
+    return maps unless maps.any?(&special)
     maps.map do |map|
-      next map unless symbolic.call(map)
+      next map unless special.call(map)
       map.each_with_object({}) do |(key, values), normalized|
         name = key.is_a?(Symbol) ? key.to_s : key
         if normalized.key?(name)

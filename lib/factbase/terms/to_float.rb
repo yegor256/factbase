@@ -23,7 +23,12 @@ class Factbase::ToFloat < Factbase::TermBase
     assert_args(1)
     vv = _values(0, fact, maps, fb)
     return if vv.nil? || vv.empty? || vv[0].nil?
-    to_float(vv[0])
+    value = vv[0]
+    result = to_float(value)
+    if result.zero? && value.is_a?(String) && value.match?(/\A\s*[+-]?[0.]*[1-9]/)
+      raise(RuntimeError, "Cannot convert '#{value}' to Float in (to_float ...): number is out of range")
+    end
+    result
   end
 
   private

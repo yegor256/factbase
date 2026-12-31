@@ -72,6 +72,18 @@ class TestToFloat < Factbase::Test
     assert_in_delta(0.0, Factbase::ToFloat.new([[0]]).evaluate(fact, [], Factbase.new))
   end
 
+  def test_rejects_nonzero_decimals_that_round_to_zero
+    fb = Factbase.new
+    fb.insert.amount = '1e-400'
+    assert_includes(
+      assert_raises(RuntimeError) { fb.query('(zero (to_float amount))').count }.message,
+      'out of range'
+    )
+    assert_raises(RuntimeError) { fb.query("(to_float '-0.5E-500')").one }
+    assert_predicate(fb.query("(to_float '0.0e-400')").one, :zero?)
+    assert_operator(fb.query("(to_float '5e-324')").one, :>, 0)
+  end
+
   def test_converts_scientific_notation_string
     assert_in_delta(1500.0, Factbase::ToFloat.new([['1.5e3']]).evaluate(fact, [], Factbase.new))
   end

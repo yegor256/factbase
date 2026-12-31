@@ -19,6 +19,31 @@ require_relative 'test__helper'
 # Copyright:: Copyright (c) 2024-2026 Yegor Bugayenko
 # License:: MIT
 class TestFactbase < Factbase::Test
+  def test_does_not_write_an_amount_to_every_missing_key_in_a_default_hash
+    map = { 'id' => [1] }
+    map.default = []
+    fb = Factbase.new([map])
+    fb.query('(always)').first.amount = 9
+    assert_equal(0, fb.query('(eq other 9)').count)
+    assert_equal([9], fb.each.first.fetch('amount'))
+    assert_empty(map.default)
+    copy = Factbase.new
+    copy.import(fb.export)
+    assert_equal(9, copy.query('(always)').first.amount)
+  end
+
+  def test_queries_do_not_create_properties_in_a_default_hash
+    map = Hash.new { |hash, key| hash[key] = [] }
+    map['id'] << 1
+    fb = Factbase.new([map])
+    assert_equal(0, fb.query('(exists amount)').count)
+    assert_equal(['id'], map.keys)
+    assert_equal(['id'], fb.each.first.keys)
+    copy = Factbase.new
+    copy.import(fb.export)
+    assert_equal(1, copy.query('(always)').first.id)
+  end
+
   def test_injects_data_correctly
     maps = []
     fb = Factbase.new(maps)
@@ -619,7 +644,7 @@ class TestFactbase < Factbase::Test
   end
 
   def test_import_rejects_invalid_property_names
-    names = ['', 'Foo', 'foo-bar', "foo\nbar", 'all_properties', 'true', 'false']
+    names = ['', 'Foo', 'foo-bar', "foo\nbar", 'all_properties', 'true', 'false', '=', '==', '!']
     [42, *names, *names.map(&:to_sym)].each do |name|
       assert_includes(
         assert_raises(StandardError) do
@@ -630,8 +655,8 @@ class TestFactbase < Factbase::Test
     end
   end
 
-  def test_import_rejects_values_that_are_not_nonempty_arrays
-    [42, nil, '42', []].each do |values|
+  def test_import_rejects_non_array_properties
+    [42, nil, '42'].each do |values|
       assert_includes(
         assert_raises(StandardError) do
           Factbase.new.import(Marshal.dump([{ 'foo' => values }]))
@@ -639,6 +664,22 @@ class TestFactbase < Factbase::Test
         'The input is not a valid factbase'
       )
     end
+  end
+
+  def test_preserves_empty_arrays_during_import
+    fb = Factbase.new
+    fb.import(Marshal.dump([{ foo: [], id: [1] }]))
+    assert_equal([], fb.each.first.fetch('foo'))
+  end
+
+  def test_import_checks_the_names_of_empty_properties
+    %w[Foo true all_properties = == !].each do |key|
+      assert_raises(StandardError) { Factbase.new.import(Marshal.dump([{ key => [] }])) }
+    end
+  end
+
+  def test_import_rejects_a_comparison_name_with_an_invalid_value
+    assert_raises(StandardError) { Factbase.new.import(Marshal.dump([{ '=' => [nil] }])) }
   end
 
   def test_import_rejects_invalid_property_values
