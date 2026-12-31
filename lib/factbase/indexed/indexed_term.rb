@@ -24,6 +24,8 @@ require_relative '../indexed/indexed_unique'
 # Copyright:: Copyright (c) 2024-2026 Yegor Bugayenko
 # License:: MIT
 module Factbase::IndexedTerm
+  ARITIES = { eq: 2, lt: 2, lte: 2, gt: 2, gte: 2, exists: 1, absent: 1, one: 1, not: 1 }.freeze
+
   # Reduces the provided list of facts (maps) to a smaller array, if it's possible.
   #
   # NIL must be returned if indexing is prohibited in this case.
@@ -50,12 +52,20 @@ module Factbase::IndexedTerm
 
   private
 
+  def malformed?(term)
+    expected = ARITIES[term.op]
+    return true if expected && term.operands.size != expected
+    return false unless %i[and or not].include?(term.op)
+    term.operands.any? { |child| child.is_a?(Factbase::Term) && malformed?(child) }
+  end
+
   # Asks the index to reduce the maps. An index that cannot compare the
   # values returns NIL, so the term is evaluated on all maps and raises
   # the same error as the plain factbase does.
   def index(maps, fb, params)
-    return if @op == :eq && unsupported?(@operands[1], params)
-    return if @op == :and && @operands.any? { |o| o.is_a?(Factbase::Term) && o.op == :eq && unsupported?(o.operands[1], params) }
+    return if malformed?(self)
+    return if unsupported?(self, params)
+    return if @op == :and && @operands.any? { |o| o.is_a?(Factbase::Term) && unsupported?(o, params) }
     _init_indexes unless @indexes
     @indexes[@op].predict(maps, fb, params) if @indexes.key?(@op)
   rescue ArgumentError
@@ -63,7 +73,9 @@ module Factbase::IndexedTerm
   end
 
   # Let ordinary evaluation report invalid values only if it reaches this comparison.
-  def unsupported?(operand, params)
+  def unsupported?(term, params)
+    return false unless term.op == :eq
+    operand = term.operands[1]
     return false unless operand.is_a?(Symbol) && operand.to_s.start_with?('$')
     values = params[operand.to_s]
     values.is_a?(Array) && values.any? { |v| Factbase::TermBase::TYPES.none? { |type| v.is_a?(type) } }
