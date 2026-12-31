@@ -22,6 +22,17 @@ class TestToTime < Factbase::Test
     assert_equal(t, Factbase::ToTime.new([t]).evaluate(fact, [], Factbase.new))
   end
 
+  def test_rejects_overflowing_offset_minutes
+    %w[+01:60 -03:77 +0160 -0399].each do |zone|
+      value = "2024-01-01T12:00:00#{zone}"
+      error = assert_raises(RuntimeError, value) { Factbase.new.query("(to_time '#{value}')").one }
+      assert_includes(error.message, value)
+      assert_includes(error.message, 'offset')
+    end
+    assert_equal(7140, Factbase.new.query("(to_time '2024-01-01T12:00:00+01:59')").one.utc_offset)
+    assert_equal(-7200, Factbase.new.query("(to_time '2024-01-01T12:00:00-0200')").one.utc_offset)
+  end
+
   def test_rejects_unparsable_value
     t = Factbase::ToTime.new(['hello'])
     e =
@@ -143,5 +154,16 @@ class TestToTime < Factbase::Test
     fb.insert.t1 = '2026-01-01T00:00:00Z'
     fb.insert.t1 = '2026-06-01T00:00:00Z'
     assert_equal(2, fb.query('(gt (to_time t1) (to_time "2025-01-01T00:00:00Z"))').each.to_a.size)
+  end
+
+  def test_rejects_non_finite_float_values
+    [Float::INFINITY, -Float::INFINITY, Float::NAN].each do |val|
+      assert_includes(
+        assert_raises(RuntimeError) do
+          Factbase::ToTime.new([val]).evaluate(fact, [], Factbase.new)
+        end.message,
+        "Cannot parse '#{val}' as Time in (to_time ...):"
+      )
+    end
   end
 end

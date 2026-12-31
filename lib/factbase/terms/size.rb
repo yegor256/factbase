@@ -22,9 +22,6 @@ class Factbase::Size < Factbase::TermBase
   # @return [Integer] Size of the operand
   def evaluate(fact, maps, fb)
     assert_args(1)
-    v = _operand(0, fact, maps, fb)
-    return 0 if v.nil?
-    return 1 unless v.respond_to?(:to_a)
-    v.size
+    _values(0, fact, maps, fb)&.size || 0
   end
 end
