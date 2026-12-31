@@ -35,7 +35,7 @@ class Factbase::FactAsYaml
     hash = {}
     props.each do |p|
       v = @fact[p]
-      hash[p] = v.is_a?(Array) ? v : [v]
+      hash[p] = v.respond_to?(:each) ? v.to_a : [v]
     end
     hash.sort.to_h.map do |k, vv|
       [

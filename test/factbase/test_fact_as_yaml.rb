@@ -5,6 +5,7 @@
 
 require 'yaml'
 require_relative '../../lib/factbase'
+require_relative '../../lib/factbase/fact'
 require_relative '../../lib/factbase/fact_as_yaml'
 require_relative '../test__helper'
 
@@ -33,6 +34,40 @@ class TestFactAsYaml < Factbase::Test
 
   def test_reads_an_empty_fact_as_an_empty_mapping
     assert_equal({}, YAML.safe_load(Factbase::FactAsYaml.new(Factbase.new.insert).to_s))
+  end
+
+  def test_serializes_lists_from_a_transaction_map
+    fb = Factbase.new
+    original = fb.insert
+    original.age = 14
+    original.name = 'joe'
+    original.name = 'bob'
+    fb.txn do |tx|
+      row = tx.each.first
+      yaml = Factbase::FactAsYaml.new(Factbase::Fact.new(row))
+      assert_equal({ 'age' => 14, 'name' => %w[joe bob] }, YAML.safe_load(yaml.to_s))
+      row['name'] << 'sam'
+      assert_equal({ 'age' => 14, 'name' => %w[joe bob sam] }, YAML.safe_load(yaml.to_s))
+    end
+  end
+
+  def test_serializes_the_list_after_a_staged_write
+    fb = Factbase.new
+    fb.insert.active = false
+    fb.txn do |tx|
+      tx.each.first['active'] << true
+      assert_equal(
+        [false, true], YAML.safe_load(Factbase::FactAsYaml.new(Factbase::Fact.new(tx.each.first)).to_s)['active']
+      )
+    end
+  end
+
+  def test_keeps_a_scalar_time_out_of_the_list_path
+    properties = { 'seen' => Time.utc(2026, 7, 1), 'active' => false }
+    assert_equal(
+      properties,
+      YAML.safe_load(Factbase::FactAsYaml.new(Factbase::Fact.new(properties)).to_s, permitted_classes: [Time])
+    )
   end
 
   def test_prints_exactly
