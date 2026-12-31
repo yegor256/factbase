@@ -22,6 +22,10 @@ class Factbase::LazyTaped
       @added = added
     end
 
+    def ==(other)
+      current_array == other
+    end
+
     def each
       return to_enum(__method__) unless block_given?
       current_array.each { |item| yield(value(item)) }
@@ -39,6 +43,8 @@ class Factbase::LazyTaped
     def to_a
       current_array.map { |item| value(item) }
     end
+
+    alias to_ary to_a
 
     def any?(*pattern)
       return current_array.any? { |item| pattern.first.public_send(:===, value(item)) } unless pattern.empty?
