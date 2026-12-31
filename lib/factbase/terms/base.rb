@@ -56,6 +56,17 @@ class Factbase::TermBase
 
   private
 
+  # Decode text before applying a conversion grammar written in ASCII.
+  # @param [Object] value The operand to parse
+  # @return [Object] UTF-8 text for wide strings, otherwise the original operand
+  def decoded(value)
+    return value unless value.is_a?(String)
+    return value if value.encoding.ascii_compatible?
+    value.encode(Encoding::UTF_8)
+  rescue EncodingError => e
+    raise(ArgumentError, "Cannot decode #{value.encoding} operand: #{e.message}")
+  end
+
   def assert_args(num)
     c = @operands.size
     name = @name || @op

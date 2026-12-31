@@ -208,4 +208,35 @@ class TestTerm < Factbase::Test
     assert_includes(msg, 'Wrong type Date')
     assert_includes(msg, 'Float, Integer, String, Time, TrueClass, FalseClass')
   end
+
+  def test_parses_wide_text_parameters_without_changing_the_callers_strings
+    fb = Factbase.new
+    {
+      '(to_integer $text)' => ['-014', -14],
+      '(to_float $text)' => ['1.25e2', 125.0],
+      '(to_time $text)' => ['2026-03-01T00:00:00Z', Time.utc(2026, 3, 1)],
+      '(plus 2026-03-01T00:00:00Z $text)' => ['2 days', Time.utc(2026, 3, 3)]
+    }.each do |query, (source, expected)|
+      [Encoding::UTF_16LE, Encoding::UTF_16BE].each do |encoding|
+        value = source.encode(encoding).freeze
+        assert_equal(expected, fb.query(query).one(fb, text: [value]), query)
+        assert_equal(encoding, value.encoding)
+      end
+    end
+  end
+
+  def test_wide_text_obeys_the_same_numeric_grammar
+    fb = Factbase.new
+    %w[to_integer to_float].each do |operator|
+      query = fb.query("(#{operator} $text)")
+      assert_includes(
+        assert_raises(RuntimeError) { query.one(fb, text: ['1_0'.encode('UTF-16LE')]) }.message,
+        'underscores are not allowed'
+      )
+      assert_includes(
+        assert_raises(RuntimeError) { query.one(fb, text: [(+'1').force_encoding('UTF-16LE')]) }.message,
+        'Cannot decode UTF-16LE'
+      )
+    end
+  end
 end
