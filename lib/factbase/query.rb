@@ -38,6 +38,11 @@ class Factbase::Query
     @term.to_s
   end
 
+  # Whether a nested term is querying the same collection as its outer query.
+  def covers?(maps)
+    @maps.equal?(maps)
+  end
+
   # Iterate facts one by one.
   # @param [Factbase] fb The factbase
   # @param [Hash] params Optional params accessible in the query via the "$" symbol

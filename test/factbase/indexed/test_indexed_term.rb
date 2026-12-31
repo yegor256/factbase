@@ -47,6 +47,23 @@ class TestIndexedTerm < Factbase::Test
     end
   end
 
+  def test_preserves_arity_errors_on_an_index_miss
+    plain = Factbase.new
+    plain.insert.score = 2
+    indexed = Factbase::IndexedFactbase.new(plain)
+    [
+      '(eq score 9 5)', '(gt score 5 3)', '(gte score 5 3)', '(lt score 1 3)', '(lte score 1 3)',
+      '(absent score other)', '(exists missing x)', '(one missing y)',
+      '(and (eq score 9 5) (eq score 2))', '(not (eq score 2) (always))'
+    ].each do |query|
+      assert_equal(
+        assert_raises(RuntimeError, query) { plain.query(query).count }.message,
+        assert_raises(RuntimeError, query) { indexed.query(query).count }.message,
+        query
+      )
+    end
+  end
+
   def test_predicts_on_others
     term = Factbase::Term.new(:boom, [])
     term.redress!(Factbase::IndexedTerm, idx: {})

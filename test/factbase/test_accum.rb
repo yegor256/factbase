@@ -107,6 +107,18 @@ class TestAccum < Factbase::Test
     assert_includes(a.all_properties, 'z')
   end
 
+  def test_keeps_a_string_assigned_through_a_query_result
+    fb = Factbase.new
+    fb.insert.id = 1
+    row = fb.query('(always)').first
+    label = +'draft'
+    row.label = label
+    label.replace('final')
+    assert_equal('draft', row.label)
+    assert_equal(['draft'], row['label'])
+    assert_equal('draft', fb.query('(always)').first.label)
+  end
+
   def test_forgets_a_value_the_fact_rejected
     fb = Factbase.new
     fb.insert.foo = 1

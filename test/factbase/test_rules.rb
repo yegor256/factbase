@@ -15,6 +15,37 @@ require_relative '../test__helper'
 # Copyright:: Copyright (c) 2024-2026 Yegor Bugayenko
 # License:: MIT
 class TestRules < Factbase::Test
+  def test_renders_the_same_failed_fact_inside_and_outside_a_transaction
+    fb = Factbase::Rules.new(Factbase.new, '(exists foo)')
+    message = 'The fact doesn\'t match the "(exists foo)" rule: [ bar: [1] ]'
+    assert_equal(message, assert_raises(ArgumentError) { fb.insert.bar = 1 }.message)
+    fb = Factbase::Rules.new(Factbase.new, '(exists foo)')
+    assert_equal(message, assert_raises(ArgumentError) { fb.txn { |txn| txn.insert.bar = 1 } }.message)
+  end
+
+  def test_renders_existing_and_proposed_values_in_a_query_failure
+    base = Factbase.new
+    base.insert.foo = 1
+    fb = Factbase::Rules.new(base, '(one foo)')
+    assert_includes(
+      assert_raises(ArgumentError) { fb.query('(always)').each { |fact| fact.foo = 2 } }.message,
+      '[ foo: [1, 2] ]'
+    )
+    assert_equal([1], base.query('(always)').first['foo'])
+  end
+
+  def test_omits_query_parameters_from_the_failed_fact
+    base = Factbase.new
+    base.insert.foo = 1
+    fb = Factbase::Rules.new(base, '(one foo)')
+    assert_includes(
+      assert_raises(ArgumentError) do
+        fb.query('(eq foo $expected)').each(fb, expected: 1) { |fact| fact.foo = 2 }
+      end.message,
+      '[ foo: [1, 2] ]'
+    )
+  end
+
   def test_simple_checking
     fb = Factbase::Rules.new(Factbase.new, '(when (exists first) (exists second))')
     f1 = fb.insert
@@ -29,8 +60,13 @@ class TestRules < Factbase::Test
   def test_check_with_id
     fb = Factbase::Rules.new(Factbase.new, '(exists foo)', uid: 'id')
     fb.txn do |fbt|
-      fbt.insert.foo = 42
+      f = fbt.insert
+      f.id = 1
+      f.foo = 42
     end
+    assert_equal([42], fb.query('(eq id 1)').each.map(&:foo))
+    assert_raises(ArgumentError) { fb.txn { |fbt| fbt.insert.id = 2 } }
+    assert_equal([1], fb.query('(always)').each.map(&:id))
   end
 
   def test_refuses_fact_without_uid_that_breaks_rule
@@ -334,6 +370,20 @@ class TestRules < Factbase::Test
     end
   end
 
+  def test_insert_checks_existing_dependent_facts_even_with_uid
+    base = Factbase.new
+    first = base.insert
+    first.id = 1
+    first.capacity = 2
+    base.query('(defn fits_capacity "fb.size <= fact.capacity")').one
+    rules = Factbase::Rules.new(base, '(when (exists capacity) (fits_capacity))', uid: 'id')
+    rules.txn { |tx| tx.insert.id = 2 }
+    assert_raises(ArgumentError) { rules.txn { |tx| tx.insert.id = 3 } }
+    assert_equal([1, 2], base.query('(always)').map(&:id))
+  ensure
+    Factbase.new.query('(undef fits_capacity)').one
+  end
+
   def test_commits_a_deletion_with_uid_when_the_rule_still_holds
     base = Factbase.new
     base.insert.id = 1
@@ -408,6 +458,22 @@ class TestRules < Factbase::Test
     good.insert.foo = 1
     fb.import(good.export)
     assert_equal(1, fb.size)
+  end
+
+  def test_checks_uid_cardinality_before_importing_any_rows
+    batch = Factbase.new
+    batch.insert.id = 2
+    invalid = batch.insert
+    invalid.id = 3
+    invalid.id = 4
+    fb = Factbase::Rules.new(Factbase.new, '(always)', uid: 'id')
+    fb.insert.id = 1
+    assert_includes(assert_raises(ArgumentError) { fb.import(batch.export) }.message, 'More than one "id"')
+    assert_equal([1], fb.query('(always)').map(&:id))
+    valid = Factbase.new
+    valid.insert.id = 5
+    fb.import(valid.export)
+    assert_equal([1, 5], fb.query('(always)').map(&:id))
   end
 
   def test_checks_a_txn_against_the_pending_factbase
@@ -501,5 +567,15 @@ class TestRules < Factbase::Test
     end
     assert_raises(ArgumentError) { f.x = 2 }
     assert_equal(0, fb.query('(eq x 2)').each.to_a.size)
+  end
+
+  def test_error_message_names_failed_symbol_in_conjunction
+    fb = Factbase::Rules.new(Factbase.new, '(and (exists a) active)')
+    assert_includes(assert_raises(ArgumentError) { fb.insert.a = 1 }.message, 'active')
+  end
+
+  def test_error_message_names_failed_boolean_literal_in_conjunction
+    fb = Factbase::Rules.new(Factbase.new, '(and (exists a) false)')
+    assert_includes(assert_raises(ArgumentError) { fb.insert.a = 1 }.message, 'false')
   end
 end
