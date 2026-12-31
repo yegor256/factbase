@@ -128,10 +128,18 @@ class Factbase::LazyTaped
     _join(other, &:|)
   end
 
+  # Keep editable strings from an imported map local to its snapshot.
+  # @param [Object] value The value of a property
+  # @return [Object] The detached values
+  def detached(value)
+    return value.dup unless value.is_a?(Array)
+    value.map { |item| item.is_a?(String) && !item.frozen? ? item.dup : item }
+  end
+
   def ensure_copied!
     return if copied?
     @staged = @origin.map do |o|
-      o.transform_values(&:dup).tap { |c| _track(c, o) }
+      o.transform_values { |value| detached(value) }.tap { |c| _track(c, o) }
     end.concat(@staged)
     @copied = true
   end
