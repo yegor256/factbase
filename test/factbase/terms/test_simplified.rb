@@ -32,6 +32,19 @@ class TestSimplified < Factbase::Test
     assert_equal([[1, 1]], fb.query("(and #{operand} #{operand})").each.map { |fact| fact['y'] })
   end
 
+  def test_rechecks_absence_after_a_write
+    fb = Factbase.new
+    fb.insert.x = 1
+    assert_empty(fb.query('(and (absent y) (as y 1) (absent y))').each.to_a)
+  end
+
+  def test_rechecks_existence_after_a_nested_write
+    fb = Factbase.new
+    fb.insert.x = 1
+    rows = fb.query('(or (exists y) (and (as y 1) (never)) (exists y))').each
+    assert_equal([[1]], rows.map { |row| row['y'] })
+  end
+
   def test_unique_operands_simple
     assert_equal(1, Factbase::Simplified.new([Factbase::Or.new([]), Factbase::Or.new([])]).unique.size)
   end
