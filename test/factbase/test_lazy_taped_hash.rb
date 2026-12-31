@@ -92,6 +92,39 @@ class TestLazyTapedHash < Factbase::Test
     assert_read(hash, origin, %w[bar=[2] foo=1], hash.map { |k, v| "#{k}=#{v}" }.sort!)
   end
 
+  def test_deferred_map_cannot_write_through_a_read
+    fb = Factbase.new([{ 'nums' => [1, 2] }])
+    result =
+      fb.txn do |tx|
+        pairs = tx.each.first.map
+        assert_kind_of(Enumerator, pairs)
+        assert_equal([['nums', [1, 2, 3]]], pairs.each { |key, list| [key, list << 3] })
+        assert_equal([['nums', [1, 2]]], pairs.to_a)
+      end
+    assert_equal(0, result.added)
+    assert_equal(0, result.deleted)
+    assert_equal(0, result.inserted)
+    assert_equal([{ 'nums' => [1, 2] }], fb.each.to_a)
+  end
+
+  def test_deferred_map_sees_a_later_transaction_write
+    fb = Factbase.new([{ 'nums' => [1, 2] }])
+    result =
+      fb.txn do |tx|
+        row = tx.each.first
+        pairs = row.map
+        row['nums'] << 3
+        assert_equal([['nums', [1, 2, 3]]], pairs.to_a)
+        pairs.each { |key, list| list.clear if key == 'nums' }
+        assert_equal([{ 'nums' => [1, 2] }], fb.each.to_a)
+        assert_equal([1, 2, 3], row['nums'].to_a)
+      end
+    assert_equal(1, result.added)
+    assert_equal(0, result.inserted)
+    assert_equal(0, result.deleted)
+    assert_equal([{ 'nums' => [1, 2, 3] }], fb.each.to_a)
+  end
+
   def test_reed_scalar
     hash, origin = wrap({ 'foo' => 1, 'bar' => [2] })
     assert_kind_of(Integer, hash['foo'])
