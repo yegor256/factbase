@@ -77,6 +77,15 @@ class TestToJSON < Factbase::Test
     assert_includes(e.message, "'text'", e.message)
   end
 
+  def test_prints_binary_strings_containing_utf8_text
+    fb = Factbase.new
+    row = fb.insert
+    row.name = 'café'.b
+    row.name = '東京'.b
+    assert_equal(%w[café 東京], JSON.parse(Factbase::ToJSON.new(fb).json).first.fetch('name'))
+    assert_equal([Encoding::BINARY, Encoding::BINARY], row['name'].map(&:encoding))
+  end
+
   def test_names_the_property_with_raw_bytes
     fb = Factbase.new
     fb.insert.text = "\xFF\xFE".b
