@@ -31,6 +31,39 @@ class TestCachedFactbase < Factbase::Test
     assert_equal(1, fb.query('(and (eq foo_bar 1) (eq bar "test"))').each.to_a.size)
   end
 
+  def test_rejects_an_origin_without_query_before_using_the_cache
+    cache = { saved: 42 }
+    [nil, []].each do |origin|
+      assert_includes(assert_raises(ArgumentError) { Factbase::CachedFactbase.new(origin, cache) }.message, 'original')
+    end
+    assert_equal({ saved: 42 }, cache)
+  end
+
+  def test_rejects_an_invalid_cache_before_the_first_insert
+    origin = Factbase.new
+    origin.insert.price = 42
+    [nil, []].each do |invalid|
+      assert_includes(assert_raises(ArgumentError) { Factbase::CachedFactbase.new(origin, invalid) }.message, 'cache')
+    end
+    assert_equal([42], origin.query('(always)').map(&:price))
+  end
+
+  def test_accepts_the_transaction_view_and_a_hash_subclass
+    origin = Factbase.new
+    origin.insert.price = 42
+    origin.txn do |view|
+      cache = Class.new(Hash).new
+      cached = Factbase::CachedFactbase.new(view, cache)
+      assert_empty(cache)
+      assert_equal([42], cached.query('(always)').map(&:price))
+      refute_empty(cache)
+      cached.insert.price = 99
+      assert_equal([42, 99], cached.query('(always)').map(&:price))
+      throw(:rollback)
+    end
+    assert_equal([42], origin.query('(always)').map(&:price))
+  end
+
   def test_joins_into_every_fact
     fb = Factbase::CachedFactbase.new(Factbase.new)
     fb.insert.name = 'a'
