@@ -205,9 +205,9 @@ class Factbase::Term < Factbase::TermBase
   # @param [Array<Hash>] maps All maps available
   # @param [Factbase] fb Factbase to use for sub-queries
   # @return [Object] The result of evaluation
-  def evaluate(fact, maps, fb)
+  def evaluate(fact, maps, fb, &)
     if @terms.key?(@op)
-      @terms[@op].evaluate(fact, maps, fb)
+      @terms[@op].evaluate(fact, maps, fb, &)
     elsif @op != :initialize && Factbase::Term.private_method_defined?(@op, false)
       __send__(@op, fact, maps, fb)
     else
