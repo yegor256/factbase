@@ -41,9 +41,12 @@ class Factbase::Accum
     k = args[0].to_s
     if k.end_with?('=')
       kk = k[0..-2]
+      args[1] = -args[1] if args[1].is_a?(String)
       @fact.method_missing(*args) if @pass
+      v = args[1]
+      v = v.getutc if v.is_a?(Time)
       @props[kk] = [] if @props[kk].nil?
-      @props[kk] << args[1]
+      @props[kk] << v
     elsif k == '[]'
       kk = args[1].to_s
       vv = []
