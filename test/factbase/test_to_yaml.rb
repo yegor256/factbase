@@ -79,6 +79,18 @@ class TestToYAML < Factbase::Test
     assert_equal(%w[a b], YAML.load(out).map { |m| m['name'] }, out)
   end
 
+  def test_preserves_bytes_with_no_unicode_mapping_beside_decodable_text
+    fb = Factbase.new
+    row = fb.insert
+    raw = (+"ID\x81").force_encoding('Windows-1252')
+    row.name = raw
+    row.name = 'café'.encode('Windows-1252')
+    yaml = Factbase::ToYAML.new(fb).yaml
+    assert_includes(yaml, '!binary')
+    assert_equal([raw.b, 'café'], YAML.safe_load(yaml).first.fetch('name'))
+    assert_equal(Encoding::Windows_1252, row['name'].first.encoding)
+  end
+
   def test_prints_invalid_utf8_string_as_binary
     fb = Factbase.new
     bad = +"bad\xFF"

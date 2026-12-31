@@ -45,15 +45,16 @@ class Factbase::ToYAML
 
   private
 
-  # Convert a string to UTF-8 if its encoding is not ASCII-compatible,
-  # since YAML can't print such a string (UTF-16, UTF-32), and turn a string
-  # with invalid bytes into a binary copy, which YAML prints as binary.
+  # Convert text to UTF-8 before passing it to YAML. Keep the original bytes
+  # as binary when the string is malformed or has no Unicode mapping.
   # @param [Object] val The value
   # @return [Object] The value, with such a string in UTF-8 or binary
   def unicode(val)
     return val unless val.is_a?(String)
     return val.b unless val.valid_encoding?
-    return val if val.encoding.ascii_compatible?
+    return val if [Encoding::UTF_8, Encoding::BINARY].include?(val.encoding)
     val.encode(Encoding::UTF_8)
+  rescue EncodingError
+    val.b
   end
 end
