@@ -17,7 +17,8 @@ class Factbase::LazyTaped
     # @param added [Array] Accumulator for tracking object IDs of modified facts
     def initialize(origin, key, taped_hash, added)
       @origin = origin
-      @key = key
+      @key = key.is_a?(String) ? -key : key
+      @retained = taped_hash.retain(@key)
       @taped_hash = taped_hash
       @added = added
     end
@@ -48,21 +49,29 @@ class Factbase::LazyTaped
 
     def <<(item)
       @taped_hash.ensure_copied_map
-      @added.append(@taped_hash.tracking_id)
-      @taped_hash.get_copied_array(@key) << item
+      edit { |array| array << item }
     end
 
     def uniq!
       return if current_array.uniq.size == current_array.size
       @taped_hash.ensure_copied_map
-      @added.append(@taped_hash.tracking_id)
-      @taped_hash.get_copied_array(@key).uniq!
+      edit(&:uniq!)
     end
 
     private
 
+    def edit
+      array = current_array
+      yield(array).tap do
+        @added.append(@taped_hash.tracking_id) if array.equal?(@taped_hash.get_copied_array(@key))
+      end
+    end
+
     def current_array
-      @taped_hash.copied? ? @taped_hash.get_copied_array(@key) : @origin
+      return @origin unless @taped_hash.copied?
+      installed = @taped_hash.get_copied_array(@key)
+      return installed if @taped_hash.restored? && installed.is_a?(Array)
+      @retained ? @retained.fetch(@key) : @origin
     end
 
     def value(item)

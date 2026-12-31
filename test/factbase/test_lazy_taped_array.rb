@@ -15,6 +15,73 @@ require_relative '../test__helper'
 # Copyright:: Copyright (c) 2024-2026 Yegor Bugayenko
 # License:: MIT
 class TestLazyTapedArray < Factbase::Test
+  def test_deleted_values_stay_attached_to_the_returned_array
+    fb = Factbase.new
+    fb.insert.x = 1
+    churn =
+      fb.txn do |tx|
+        values = tx.each.first['x']
+        tx.query('(always)').first.x = 2
+        removed = tx.each.first.delete('x')
+        assert_equal([1, 2], removed)
+        assert_equal(removed, values.to_a)
+        values << 3
+        assert_equal([1, 2, 3], removed)
+      end
+    refute(fb.each.first.key?('x'))
+    assert_equal([0, 0, 1], [churn.inserted, churn.deleted, churn.added])
+  end
+
+  def test_reusing_the_lookup_string_does_not_redirect_a_handle
+    fb = Factbase.new
+    fact = fb.insert
+    fact.x = 1
+    fact.y = 2
+    fb.txn do |tx|
+      row = tx.each.first
+      key = +'x'
+      old = row[key]
+      other = row['y']
+      key.replace('y')
+      row['x'] = [7]
+      old << 3
+      other << 4
+      assert_equal([2, 4], other.to_a)
+      assert_equal([1, 3], old.to_a)
+    end
+    assert_equal([7], fb.each.first['x'])
+    assert_equal([2, 4], fb.each.first['y'])
+  end
+
+  def test_replacing_an_array_detaches_its_handles
+    fb = Factbase.new
+    fb.insert.x = 1
+    fb.txn do |tx|
+      before = tx.each.first['x']
+      before << 1
+      after = tx.each.first['x']
+      tx.each.first['x'] = [9, 9]
+      after << 3
+      assert_equal([1, 3], before.uniq!)
+      assert_equal([1, 3], after.to_a)
+    end
+    assert_equal([9, 9], fb.each.first['x'])
+  end
+
+  def test_detached_writes_roll_back_and_late_writes_reach_the_source
+    fb = Factbase.new
+    fb.insert.x = 1
+    values = nil
+    fb.txn do |tx|
+      values = tx.each.first['x']
+      tx.each.first.clear
+      values << 2
+      throw(:rollback)
+    end
+    values << 3
+    assert_equal([1, 3], fb.each.first['x'])
+  end
+
   def test_retained_array_reads_writes_from_another_handle
     base = Factbase.new
     base.insert.x = 1
