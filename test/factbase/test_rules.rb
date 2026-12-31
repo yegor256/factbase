@@ -26,6 +26,21 @@ class TestRules < Factbase::Test
     end
   end
 
+  def test_projected_address_does_not_satisfy_a_rule_on_stored_orders
+    fb = Factbase::Rules.new(Factbase.new, '(when (exists shipped) (exists address))')
+    fb.insert.order = 12
+    fb.query('(as address "Temporary")').each do |order|
+      assert_equal('Temporary', order.address)
+      assert_raises(ArgumentError) { order.shipped = true }
+    end
+    assert_empty(fb.query('(exists shipped)').to_a)
+    fb.query('(always)').each do |order|
+      order.address = '5 Main Street'
+      order.shipped = true
+    end
+    assert_equal(1, fb.query('(exists shipped)').count)
+  end
+
   def test_check_with_id
     fb = Factbase::Rules.new(Factbase.new, '(exists foo)', uid: 'id')
     fb.txn do |fbt|
