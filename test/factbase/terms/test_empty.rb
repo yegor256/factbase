@@ -14,6 +14,42 @@ require_relative '../../test__helper'
 # Copyright:: Copyright (c) 2024-2026 Yegor Bugayenko
 # License:: MIT
 class TestEmpty < Factbase::Test
+  class SeenNumbers < Factbase::Term
+    attr_reader :seen
+
+    def initialize
+      super(:gt, [:number, 10])
+      @seen = []
+    end
+
+    def evaluate(row, maps, fb)
+      @seen << row['number'].first
+      super
+    end
+  end
+
+  def test_empty_stops_at_the_first_matching_row
+    numbers = SeenNumbers.new
+    query = Factbase::Empty.new([numbers])
+    maps = [11, 12, 13].map { |n| { 'number' => [n] } }
+    assert(query.evaluate(fact, [], Factbase.new))
+    assert_empty(numbers.seen)
+    refute(query.evaluate(fact, maps, Factbase.new))
+    assert_equal([11], numbers.seen)
+    refute(query.evaluate(fact, maps.drop(1), Factbase.new))
+    assert_equal([11, 12], numbers.seen)
+  end
+
+  def test_empty_scans_only_the_prefix_needed_to_decide
+    numbers = SeenNumbers.new
+    query = Factbase::Empty.new([numbers])
+    maps = [2, 10, 14, 16].map { |n| { 'number' => [n] } }
+    refute(query.evaluate(fact, maps, Factbase.new))
+    assert_equal([2, 10, 14], numbers.seen)
+    assert(query.evaluate(fact, maps.first(2), Factbase.new))
+    assert_equal([2, 10, 14, 2, 10], numbers.seen)
+  end
+
   def test_empty_query
     maps = [{ 'x' => [1], 'y' => [0], 'z' => [4] }, { 'x' => [8], 'y' => [0] }]
     {
