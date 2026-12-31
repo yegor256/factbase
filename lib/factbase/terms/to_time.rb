@@ -30,7 +30,7 @@ class Factbase::ToTime < Factbase::TermBase
   private
 
   def parse(value)
-    return value if value.is_a?(Time)
+    return value.dup if value.is_a?(Time)
     return Time.at(value).utc if value.is_a?(Integer) || value.is_a?(Float)
     if Date._parse(value.to_s)[:zone]&.match?(/[+-]\d{2}:?[6-9]\d\z/)
       raise(ArgumentError, 'offset minutes must be between 00 and 59')
