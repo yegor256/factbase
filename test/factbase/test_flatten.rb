@@ -13,6 +13,16 @@ require_relative '../test__helper'
 # Copyright:: Copyright (c) 2024-2026 Yegor Bugayenko
 # License:: MIT
 class TestFlatten < Factbase::Test
+  def test_sorts_by_text_even_when_the_sorter_uses_different_encodings
+    names = ['Ā'.encode('UTF-16LE'), 'Z'.encode('UTF-16LE'), 'A', 'Z']
+    maps = names.each_with_index.map { |name, id| { 'city' => [name], 'id' => [id] } }
+    rows = Factbase::Flatten.new(maps, 'city').it
+    assert_equal([2, 1, 3, 0], rows.map { |row| row['id'] })
+    assert_equal(Encoding::UTF_16LE, rows.last['city'].encoding)
+    assert_equal([0, 1, 2, 3], maps.map { |map| map['id'].first })
+    assert_equal("\xff".b, Factbase::Flatten.key("\xff".b).last)
+  end
+
   def test_mapping
     to = Factbase::Flatten.new(
       [{ 'b' => [42], 'i' => 1 }, { 'a' => 33, 'i' => 0 }, { 'c' => %w[hey you], 'i' => 2 }],
