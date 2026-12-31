@@ -22,6 +22,7 @@ class Factbase::Div < Factbase::TermBase
   def evaluate(fact, maps, fb)
     quotient = @div.evaluate(fact, maps, fb)
     return quotient unless quotient.is_a?(Rational)
-    quotient.denominator == 1 ? quotient.numerator : Float(quotient)
+    return quotient.numerator if quotient.denominator == 1
+    quotient.numerator.fdiv(quotient.denominator)
   end
 end
