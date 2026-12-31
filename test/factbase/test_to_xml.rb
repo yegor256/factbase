@@ -79,6 +79,37 @@ class TestToXML < Factbase::Test
     refute_empty(Nokogiri::XML.parse(Factbase::ToXML.new(fb).xml).xpath('/fb/f[t]'))
   end
 
+  def test_preserves_repeated_values_and_their_types_in_insertion_order
+    fb = Factbase.new
+    f = fb.insert
+    f.step = 2
+    f.step = '1'
+    f.step = 2
+    f.step = '2'
+    f.step = false
+    xml = Nokogiri::XML.parse(Factbase::ToXML.new(fb).xml, &:strict)
+    assert_equal(
+      [%w[I 2], %w[S 1], %w[I 2], %w[S 2], %w[L false]],
+      xml.xpath('/fb/f/step/v').map { |node| [node['t'], node.text] },
+      xml.to_s
+    )
+  end
+
+  def test_keeps_encoded_bytes_in_place_among_plain_values
+    fb = Factbase.new
+    f = fb.insert
+    bad = "first\x00last"
+    f.label = 'left & right'
+    f.label = bad
+    f.label = '<end>'
+    xml = Nokogiri::XML.parse(Factbase::ToXML.new(fb).xml, &:strict)
+    nodes = xml.xpath('/fb/f/label/v')
+    assert_equal(%w[S B S], nodes.map { |n| n['t'] }, xml.to_s)
+    assert_equal('left & right', nodes.first.text)
+    assert_equal(bad, nodes[1].text.unpack1('m0'))
+    assert_equal('<end>', nodes.last.text)
+  end
+
   def test_meta_data_presence
     fb = Factbase.new
     fb.insert.x = 42
