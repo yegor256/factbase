@@ -17,8 +17,14 @@ require_relative 'indexed_term'
 # Copyright:: Copyright (c) 2024-2026 Yegor Bugayenko
 # License:: MIT
 class Factbase::IndexedFactbase
+  PLAIN_EXPORT = [Marshal::MAJOR_VERSION, Marshal::MINOR_VERSION, '['.ord].pack('CCC').freeze
+  private_constant :PLAIN_EXPORT
+
   decoor(:origin)
   include Factbase::Enumerated
+
+  SCOPES = ObjectSpace::WeakMap.new
+  private_constant :SCOPES
 
   # Constructor.
   # @param [Factbase] origin Original factbase to decorate
@@ -30,6 +36,8 @@ class Factbase::IndexedFactbase
     raise(ArgumentError, 'Wrong type of index') unless idx.is_a?(Hash)
     @idx = idx
     @fresh = fresh
+    @scopes = SCOPES[idx] ||= ObjectSpace::WeakMap.new
+    @evaluating = ObjectSpace::WeakMap.new
     @origin.observer.watch(@idx) if @origin.is_a?(Factbase)
   end
 
@@ -55,7 +63,20 @@ class Factbase::IndexedFactbase
   # @param [Array<Hash>] maps Possible maps to use
   def query(term, maps = nil)
     term = to_term(term) if term.is_a?(String)
-    Factbase::IndexedQuery.new(@origin.query(term, maps), @idx, self, @fresh)
+    active = @evaluating[Fiber.current]
+    if maps.is_a?(Array) && !(active.respond_to?(:covers?) && active.covers?(maps))
+      scope = @scopes[maps] ||= Factbase::IndexedQuery::Scope.new(maps, @idx)
+    end
+    Factbase::IndexedQuery.new(@origin.query(term, maps), @idx, self, @fresh, scope)
+  end
+
+  # A term can run a nested query on the collection already checked by its caller.
+  def nest(query)
+    previous = @evaluating[Fiber.current]
+    @evaluating[Fiber.current] = query
+    yield
+  ensure
+    @evaluating[Fiber.current] = previous
   end
 
   # Run an ACID transaction.
@@ -119,10 +140,10 @@ class Factbase::IndexedFactbase
   def import(bytes)
     raise(StandardError, 'The input is nil, cannot load a factbase') if bytes.nil?
     raise(StandardError, 'Empty input, cannot load a factbase') if bytes.empty?
-    data = Marshal.load(bytes)
-    if data.is_a?(Hash) && data.key?(:maps)
-      @origin.import(data[:maps])
-      @idx.merge!(data[:idx]) if data[:idx].is_a?(Hash)
+    envelope = Marshal.load(bytes) unless bytes.start_with?(PLAIN_EXPORT)
+    if envelope.is_a?(Hash) && envelope.key?(:maps)
+      @origin.import(envelope[:maps])
+      @idx.merge!(envelope[:idx]) if envelope[:idx].is_a?(Hash)
     else
       @origin.import(bytes)
       @idx.clear

@@ -52,6 +52,14 @@ class TestDiv < Factbase::Test
     )
   end
 
+  def test_divides_large_integers_with_a_finite_fractional_result
+    big = 10**400
+    fb = Factbase.new
+    assert_in_delta(1.5, fb.query("(div #{(3 * big) + 1} #{2 * big})").one)
+    assert_in_delta(-1.5, fb.query("(div #{(-3 * big) - 1} #{2 * big})").one)
+    assert_operator(Factbase::Div.new([1, 10**320]).evaluate(fact, [], fb), :>, 0)
+  end
+
   def test_divides_big_integer_exactly
     seed = Random.new_seed
     rnd = Random.new(seed)
