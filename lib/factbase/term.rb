@@ -235,7 +235,7 @@ class Factbase::Term < Factbase::TermBase
   #
   # @return [Boolean] TRUE if static
   def static?
-    return !traced?(self) if @op == :agg
+    return !stateful?(self) if @op == :agg
     return false if %i[join as traced unique prev].include?(@op)
     return false if custom?
     @operands.each do |o|
@@ -266,8 +266,9 @@ class Factbase::Term < Factbase::TermBase
     Factbase::Term.instance_method(@op).source_location&.first != __FILE__
   end
 
-  def traced?(term)
-    term.op == :traced || term.operands.any? { |o| o.is_a?(Factbase::Term) && traced?(o) }
+  def stateful?(term)
+    return true if %i[traced unique prev].include?(term.op)
+    term.operands.any? { |o| o.is_a?(Factbase::Term) && stateful?(o) }
   end
 
   def at(fact, maps, fb)
