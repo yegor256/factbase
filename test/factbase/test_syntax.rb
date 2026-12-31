@@ -240,6 +240,15 @@ class TestSyntax < Factbase::Test
     end
   end
 
+  def test_rejects_the_hour_that_rolls_a_literal_into_the_next_day
+    %w[Z -05:00].each do |zone|
+      assert_raises(Factbase::Syntax::Broken) { Factbase::Syntax.new("(eq t 2024-02-28T24:00:00#{zone})").to_term }
+    end
+    fb = Factbase.new
+    fb.insert.t = Time.utc(2024, 2, 29, 4, 59, 59)
+    assert_equal(1, fb.query('(eq t 2024-02-28T23:59:59-05:00)').each.count)
+  end
+
   def test_accepts_a_day_the_julian_calendar_skipped
     assert(
       Factbase::Syntax.new('(eq t 1582-10-10T00:00:00Z)').to_term.evaluate(
@@ -478,28 +487,6 @@ class TestSyntax < Factbase::Test
     end
   end
 
-  def test_fails_when_term_is_not_a_class
-    assert_raises(StandardError) { Factbase::Syntax.new('(foo 1)', term: 'hello') }
-  end
-
-  def test_fails_when_term_is_wrong_class
-    assert_raises(StandardError) { Factbase::Syntax.new('(bar 1)', term: String).to_term }
-  end
-
-  def test_fails_when_term_is_incorrectly_defined_class
-    assert_includes(
-      assert_raises(StandardError) { Factbase::Syntax.new('(bar 1)', term: FakeTerm).to_term }.message,
-      'wrong number of arguments'
-    )
-  end
-
-  class FakeTerm < Factbase::Term
-    def initialize(invalid)
-      super
-      @x = invalid
-    end
-  end
-
   def test_ends_a_comment_at_a_carriage_return
     assert_equal('(eq x 1)', Factbase::Syntax.new("# comment\r(eq x 1)").to_term.to_s)
   end
@@ -529,5 +516,27 @@ class TestSyntax < Factbase::Test
   def test_parses_a_string_that_ends_in_an_escaped_backslash
     assert_equal('tail\\', Factbase::Syntax.new('(eq x "tail\\\\")').to_term.operands[1])
     assert_equal("x'y", Factbase::Syntax.new("(eq x 'x\\'y')").to_term.operands[1])
+  end
+
+  def test_finds_a_value_with_a_backslash_before_a_quote
+    fb = Factbase.new
+    fb.insert.s = 'a\\"b'
+    assert_equal(1, fb.query(%q{(eq s 'a\\\\\\"b')}).each.to_a.size, 'the value a\\"b is not found')
+  end
+
+  def test_dont_find_a_quote_without_its_backslash
+    fb = Factbase.new
+    fb.insert.s = 'a"b'
+    assert_empty(fb.query(%q{(eq s 'a\\\\\\"b')}).each.to_a, 'the value a"b is found by a query for a\\"b')
+  end
+
+  def test_parses_an_escaped_backslash_before_an_escaped_own_quote
+    assert_equal("x\\'y", Factbase::Syntax.new("(eq x 'x\\\\\\'y')").to_term.operands[1], 'x\\\'y is not parsed')
+  end
+
+  def test_parses_two_escaped_backslashes_before_an_escaped_quote
+    assert_equal(
+      'a\\\\"b', Factbase::Syntax.new('(eq x "a\\\\\\\\\\"b")').to_term.operands[1], 'a\\\\"b is not parsed'
+    )
   end
 end

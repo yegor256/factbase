@@ -94,7 +94,8 @@ class Factbase
   # Constructor.
   # @param [Array<Hash>] maps Array of facts to start with
   # Symbol property keys are converted to Strings in copies of their maps.
-  # Maps that already use String keys retain their original identity.
+  # Maps with defaults are copied so missing properties stay absent.
+  # Ordinary String-keyed maps retain their original identity.
   def initialize(maps = [])
     @maps = normalize(maps)
   end
@@ -283,6 +284,7 @@ class Factbase
   # for details.
   #
   # @param [String] bytes Binary string to import
+  # @yieldparam [Integer] count Number of facts appended by this import
   def import(bytes)
     raise(StandardError, 'The input is nil, cannot load a factbase') if bytes.nil?
     raise(StandardError, 'Empty input, cannot load a factbase') if bytes.empty?
@@ -295,22 +297,25 @@ class Factbase
     unless data.is_a?(Array) && data.all?(Hash)
       raise(StandardError, 'The input is not a valid factbase: expected an array of maps')
     end
-    @maps.concat(normalize(data))
+    @maps.concat(normalize(data)).tap { yield(data.size) if block_given? }
   end
 
   private
 
-  # Normalize Symbol property keys without changing the caller's maps.
+  # Normalize Symbol keys and Hash defaults without changing the caller's maps.
   # @param [Array<Hash>, Object] maps Maps or a transaction collection
   # @param [Class] collection The array class to use if normalization is necessary
   # @return [Array<Hash>, Object] Maps with String property names
   def normalize(maps, collection = Array)
     return maps unless maps.is_a?(Array)
-    symbolic = ->(map) { map.is_a?(Hash) && map.keys.any?(Symbol) }
-    return maps unless maps.any?(&symbolic)
+    special =
+      lambda do |map|
+        map.is_a?(Hash) && (map.keys.any?(Symbol) || !map.default_proc.nil? || !map.default.nil?)
+      end
+    return maps unless maps.any?(&special)
     collection.new(maps.size) do |position|
       map = maps[position]
-      next map unless symbolic.call(map)
+      next map unless special.call(map)
       map.each_with_object({}) do |(key, values), normalized|
         name = key.is_a?(Symbol) ? key.to_s : key
         if normalized.key?(name)
