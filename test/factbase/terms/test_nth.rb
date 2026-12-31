@@ -32,6 +32,17 @@ class TestNth < Factbase::Test
     end
   end
 
+  def test_reads_staged_values_at_both_positions
+    fb = Factbase.new
+    fb.insert.id = 1
+    fb.insert.id = 2
+    fb.txn do |fbt|
+      fbt.query('(always)').each { |f| f.staged = f.id * 10 }
+      assert_equal([10], fbt.query('(first staged)').one)
+      assert_equal([20], fbt.query('(nth 1 staged)').one)
+    end
+  end
+
   def test_refuses_a_negative_position
     t = Factbase::Nth.new([-1, :letter])
     e =
