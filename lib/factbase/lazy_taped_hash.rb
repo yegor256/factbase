@@ -22,7 +22,6 @@ class Factbase::LazyTaped
       replace
       select!
       shift
-      store
       transform_keys!
       transform_values!
       update
@@ -77,8 +76,12 @@ class Factbase::LazyTaped
 
     def []=(key, value)
       ensure_copied_map
-      @copied_map[key] = value
+      @copied_map[key] = value.is_a?(LazyTapedArray) ? value.to_a : value
       @added.append(@copied_map.object_id)
+    end
+
+    def store(key, value)
+      self[key] = value
     end
 
     def ensure_copied_map

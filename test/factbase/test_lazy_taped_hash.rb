@@ -15,6 +15,34 @@ require_relative '../test__helper'
 # Copyright:: Copyright (c) 2024-2026 Yegor Bugayenko
 # License:: MIT
 class TestLazyTapedHash < Factbase::Test
+  def test_assigned_property_copy_survives_export
+    fb = Factbase.new([{ 'a' => %w[alpha beta] }])
+    fb.txn do |tx|
+      row = tx.each.first
+      row['b'] = row['a']
+      row['a'] << 'gamma'
+    end
+    assert_instance_of(Array, fb.each.first['b'])
+    assert_equal(%w[alpha beta], JSON.parse(fb.each.first.to_json)['b'])
+    loaded = Factbase.new
+    loaded.import(fb.export)
+    assert_equal(%w[alpha beta], loaded.query('(first b)').one)
+    loaded.query('(always)').first.b = 'delta'
+    assert_equal(%w[alpha beta gamma], loaded.each.first['a'])
+    assert_equal(%w[alpha beta delta], loaded.each.first['b'])
+  end
+
+  def test_storing_a_property_in_its_own_slot_keeps_the_values
+    fb = Factbase.new([{ 'x' => [1, 2] }])
+    fb.txn do |tx|
+      row = tx.each.first
+      values = row['x']
+      assert_same(values, row.store('x', values))
+    end
+    assert_instance_of(Array, fb.each.first['x'])
+    assert_equal([1, 2], fb.query('(first x)').one)
+  end
+
   def test_commits_partial_mutations_after_handled_callback_errors
     %i[transform_values! merge!].each do |operation|
       base = Factbase.new
