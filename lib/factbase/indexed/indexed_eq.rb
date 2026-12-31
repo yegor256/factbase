@@ -26,6 +26,7 @@ class Factbase::IndexedEq
     entry = @idx[key]
     _feed(maps.to_a, entry, first_operand)
     keys = _resolve(second_operand, params)
+    return unless keys.all? { |v| Factbase::TermBase::TYPES.include?(v.class) }
     matches = keys.flat_map { |k| entry[:facts][normalize(k)] || [] }
     matches = matches.uniq(&:object_id).sort_by { |m| entry[:pos][m] } if keys.size > 1
     maps.respond_to?(:repack) ? maps.repack(matches) : matches
