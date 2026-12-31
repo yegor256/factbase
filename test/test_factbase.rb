@@ -676,6 +676,125 @@ class TestFactbase < Factbase::Test
     assert_equal(total, fb.each.to_a.size, "each without block lost some of #{total} facts, seed #{seed}")
   end
 
+  def test_transaction_preserves_the_order_and_identity_of_repeated_survivors
+    row = { 'id' => [1] }
+    middle = { 'id' => [2] }
+    maps = [row, middle, row, middle]
+    fb = Factbase.new(maps)
+    churn = fb.txn { |tx| assert_equal(2, tx.query('(unique id)').delete!) }
+    assert_equal(2, churn.deleted)
+    assert_equal(0, churn.added)
+    assert_equal([row, middle], maps)
+    assert_same(row, fb.each.first)
+    assert_same(middle, fb.each.to_a.last)
+  end
+
+  def test_transaction_counts_both_references_loaded_from_an_export
+    row = { 'id' => [1] }
+    fb = Factbase.new
+    fb.import(Marshal.dump([row, row]))
+    assert_equal(2, fb.txn { |tx| tx.query('(always)').delete! }.deleted)
+    assert_equal(0, fb.size)
+  end
+
+  def test_transaction_preserves_insertions_and_edits_when_a_map_is_repeated
+    row = { 'id' => [1] }
+    fb = Factbase.new([row, row])
+    churn =
+      fb.txn do |tx|
+        tx.query('(unique id)').delete!
+        tx.query('(always)').each.first.value = 7
+        tx.insert.id = 3
+        fb.insert.id = 2
+      end
+    assert_equal([1, 1, 1], [churn.inserted, churn.deleted, churn.added])
+    assert_equal([1, 2, 3], fb.query('(always)').map(&:id))
+    assert_equal([7], fb.each.first['value'])
+    refute(row.key?('value'))
+  end
+
+  def test_editing_the_first_occurrence_before_deleting_the_second
+    row = { 'id' => [1] }
+    fb = Factbase.new([row, row])
+    churn =
+      fb.txn do |tx|
+        tx.query('(always)').first.n = 7
+        assert_equal([[7], nil], tx.each.map { |map| map.to_h['n'] })
+        assert_equal(1, tx.query('(not (unique id))').delete!)
+      end
+    assert_equal([0, 1, 1], [churn.inserted, churn.deleted, churn.added])
+    assert_equal([{ 'id' => [1], 'n' => [7] }], fb.each.to_a)
+    refute(row.key?('n'))
+  end
+
+  def test_an_indexed_edit_belongs_to_the_survivor_of_a_repeated_row
+    require_relative('../lib/factbase/indexed/indexed_factbase')
+    ['(eq id 1)', '(exists id)', '(and (eq id 1) (eq flag 2))', '(gt id 0)'].each do |expr|
+      row = { 'id' => [1], 'flag' => [2] }
+      fb = Factbase::IndexedFactbase.new(Factbase.new([row, row]))
+      churn =
+        fb.txn do |tx|
+          tx.query(expr).first.n = 7
+          assert_equal(1, tx.query('(not (unique id))').delete!, expr)
+        end
+      assert_equal([0, 1, 1], [churn.inserted, churn.deleted, churn.added], expr)
+      assert_equal([row.merge('n' => [7])], fb.each.to_a, expr)
+      refute(row.key?('n'), expr)
+    end
+  end
+
+  def test_a_deleted_occurrence_does_not_write_into_a_surviving_alias
+    row = { 'id' => [1] }
+    fb = Factbase.new([row, row])
+    removed = nil
+    fb.txn do |tx|
+      removed = tx.query('(always)').to_a.last
+      tx.query('(not (unique id))').delete!
+    end
+    removed.n = 7
+    assert_equal([{ 'id' => [1] }], fb.each.to_a)
+    assert_same(row, fb.each.first)
+  end
+
+  def test_edits_of_two_occurrences_are_independent_without_a_deletion
+    row = { 'id' => [1] }
+    fb = Factbase.new([row, row])
+    churn =
+      fb.txn do |tx|
+        first, second = tx.query('(always)').to_a
+        second.n = 2
+        first.n = 1
+      end
+    assert_equal([0, 0, 2], [churn.inserted, churn.deleted, churn.added])
+    assert_equal([1, 2], fb.query('(always)').map(&:n))
+    refute(row.key?('n'))
+  end
+
+  def test_an_earlier_reference_tracks_its_occurrence_after_deletion
+    row = { 'id' => [1] }
+    fb = Factbase.new([row, row, row])
+    fb.txn do |tx|
+      middle = tx.query('(always)').to_a[1]
+      assert_equal(1, middle.id)
+      tx.query('(unique id)').delete!
+      middle.n = 3
+    end
+    assert_equal([{ 'id' => [1], 'n' => [3] }, row], fb.each.to_a)
+    assert_same(row, fb.each.to_a.last)
+  end
+
+  def test_rollback_retains_both_references_to_one_map
+    row = { 'id' => [1] }
+    maps = [row, row]
+    fb = Factbase.new(maps)
+    fb.txn do |tx|
+      tx.query('(unique id)').delete!
+      throw(:rollback)
+    end
+    assert_equal(2, maps.size)
+    maps.each { |map| assert_same(row, map) }
+  end
+
   def test_counts_facts_left_after_delete_in_each_inside_txn
     seed = Random.new_seed
     rnd = Random.new(seed)

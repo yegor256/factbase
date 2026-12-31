@@ -33,8 +33,10 @@ class Factbase::LazyTaped
     # @param origin [Hash] The original hash being wrapped (not yet copied)
     # @param lazy_taped [Factbase::LazyTaped] The parent LazyTaped instance that manages copy-on-write
     # @param added [Array] Array to track object IDs of maps that have been modified
-    def initialize(origin, lazy_taped, added)
+    # @param pos [Integer, nil] Position of this occurrence before copying
+    def initialize(origin, lazy_taped, added, pos = nil)
       @origin = origin
+      @pos = pos
       @lazy_taped = lazy_taped
       @added = added
       @copied_map = nil
@@ -82,9 +84,8 @@ class Factbase::LazyTaped
     end
 
     def ensure_copied_map
-      return @copied_map = @lazy_taped.get_copied_map(@origin) if @lazy_taped.finished?
-      return if @copied_map
-      @copied_map = @lazy_taped.get_copied_map(@origin)
+      return if @copied_map && !@lazy_taped.finished?
+      @copied_map = @pos ? @lazy_taped.get_copied_map(@origin, @pos) : @lazy_taped.get_copied_map(@origin)
     end
 
     def get_copied_array(key)

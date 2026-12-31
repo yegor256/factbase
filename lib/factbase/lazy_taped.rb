@@ -83,7 +83,7 @@ class Factbase::LazyTaped
   def each
     return to_enum(__method__) unless block_given?
     is_copied = copied?
-    @origin.each { |m| yield(_tape(m)) } unless is_copied
+    @origin.each.with_index { |m, pos| yield(_tape(m, pos)) } unless is_copied
     staged =
       if is_copied
         @staged.dup
@@ -113,7 +113,7 @@ class Factbase::LazyTaped
 
   def repack(other)
     ensure_copied!
-    Factbase::Taped.new(other.map { |o| @copies[o] || o }, inserted: @inserted, deleted: @deleted, added: @added)
+    Factbase::Taped.new(remapped(other), inserted: @inserted, deleted: @deleted, added: @added)
   end
 
   def &(other)
@@ -128,18 +128,37 @@ class Factbase::LazyTaped
     _join(other, &:|)
   end
 
+  # Repeated inputs have different staged copies but share one source ID.
+  # Group those copies in input order, retaining a nil for each deletion.
+  def revisions
+    return unless @ordered && (!@deleted.empty? || !@added.empty?)
+    live = {}.compare_by_identity
+    @staged.each { |copy| live[copy] = copy }
+    rows = {}.compare_by_identity
+    @retired = {}.compare_by_identity
+    @sources.each do |copy, source|
+      next if source.equal?(copy)
+      @retired[copy] = true unless live.key?(copy)
+      (rows[source] ||= []) << live[copy]
+    end
+    rows
+  end
+
+  # Preserve original positions when deleting a row can shift a repeated map.
   def ensure_copied!
     return if copied?
     @staged = @origin.map do |o|
       o.transform_values(&:dup).tap { |c| _track(c, o) }
     end.concat(@staged)
+    @ordered = @staged.dup if @copies.size != @sources.size
     @copied = true
   end
 
-  def get_copied_map(original_map)
-    return installed(original_map) if @maps
-    ensure_copied!
-    @copies[original_map] || original_map
+  def get_copied_map(original_map, pos = nil)
+    ensure_copied! unless @maps
+    map = @ordered && pos ? @ordered[pos] : original_map
+    return installed(map) if @maps
+    @copies[map] || map
   end
 
   # Tells that the transaction is over and its maps are now in +maps+.
@@ -156,9 +175,17 @@ class Factbase::LazyTaped
 
   private
 
+  def remapped(other)
+    return other.map { |o| @copies[o] || o } unless @ordered
+    copies = {}.compare_by_identity
+    @sources.each { |copy, source| (copies[source] ||= []) << copy }
+    other.map { |o| copies[o]&.shift || o }
+  end
+
   def installed(map)
+    return map if @retired&.key?(map)
     source = @sources[map] || map
-    copy = @copies[source] || map
+    copy = @copies[map] || map
     @maps.any? { |m| m.equal?(copy) } ? copy : source
   end
 
@@ -174,7 +201,7 @@ class Factbase::LazyTaped
     @sources[copy] = original
   end
 
-  def _tape(map)
-    LazyTapedHash.new(map, self, @added)
+  def _tape(map, pos = nil)
+    LazyTapedHash.new(map, self, @added, pos)
   end
 end
