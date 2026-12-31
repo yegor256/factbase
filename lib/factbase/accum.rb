@@ -18,17 +18,21 @@ class Factbase::Accum
   # @param [Factbase::Fact] fact The fact to decorate
   # @param [Hash] props Hash of props that were set
   # @param [Boolean] pass TRUE if all "set" operations must go through, to the +fact+
-  def initialize(fact, props, pass)
+  # @param [Factbase::LazyTaped, nil] transaction The transaction yielding this handle
+  def initialize(fact, props, pass, transaction: nil)
+    @transaction = transaction
     @fact = fact
     @props = props
     @pass = pass
   end
 
   def to_s
+    restore if @transaction
     "#{@fact} + #{@props}"
   end
 
   def all_properties
+    restore if @transaction
     @fact.all_properties | @props.keys
   end
 
@@ -38,11 +42,18 @@ class Factbase::Accum
   end
 
   others do |*args|
+    restore if @transaction
     k = args[0].to_s
     if k.end_with?('=')
       kk = k[0..-2]
       args[1] = -args[1] if args[1].is_a?(String)
-      @fact.method_missing(*args) if @pass
+      if @pass
+        @fact.method_missing(*args)
+        if @transaction && !@projection
+          @source = _source
+          @projection = @props.transform_values(&:dup)
+        end
+      end
       v = args[1]
       v = v.getutc if v.is_a?(Time)
       @props[kk] = [] if @props[kk].nil?
@@ -65,5 +76,13 @@ class Factbase::Accum
     else
       @props[k][0]
     end
+  end
+
+  private
+
+  def restore
+    return unless @transaction.finished?
+    @props = @projection if @projection && !@source.equal?(_source)
+    @transaction = @source = @projection = nil
   end
 end

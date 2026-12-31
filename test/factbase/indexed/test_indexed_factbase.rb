@@ -15,6 +15,25 @@ require_relative '../../test__helper'
 # Copyright:: Copyright (c) 2024-2026 Yegor Bugayenko
 # License:: MIT
 class TestIndexedFactbase < Factbase::Test
+  def test_retains_handles_across_rollback
+    ['(eq id 1)', '(exists id)', '(and (gt id 0) (eq id 1))'].each do |term|
+      origin = Factbase.new
+      origin.insert.id = 1
+      fb = Factbase::IndexedFactbase.new(origin)
+      retained = nil
+      fb.txn do |tx|
+        retained = tx.query(term).first
+        retained.label = 'pending'
+        assert_equal('pending', retained.label)
+        throw(:rollback)
+      end
+      refute_includes(retained.all_properties, 'label', term)
+      assert_nil(retained['label'], term)
+      retained.label = 'approved'
+      assert_equal(['approved'], origin.query('(always)').first['label'], term)
+    end
+  end
+
   def test_queries_after_update
     origin = Factbase.new
     fb = Factbase::IndexedFactbase.new(origin)
