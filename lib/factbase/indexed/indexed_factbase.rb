@@ -38,6 +38,7 @@ class Factbase::IndexedFactbase
     @fresh = fresh
     @scopes = SCOPES[idx] ||= ObjectSpace::WeakMap.new
     @evaluating = ObjectSpace::WeakMap.new
+    @origin.observer.watch(@idx) if @origin.is_a?(Factbase)
   end
 
   # Insert a new fact and return it.
