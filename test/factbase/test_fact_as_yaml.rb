@@ -20,6 +20,16 @@ class TestFactAsYaml < Factbase::Test
     assert_equal("at: [#{times.join(', ')}]", Factbase::FactAsYaml.new(fact).to_s)
   end
 
+  def test_renders_utf8_bytes_from_a_binary_fact_as_text
+    base = Factbase.new
+    base.import(Marshal.dump([{ 'city' => ['Zürich'.b, '東京'.b], 'country' => ['España'.b] }]))
+    fact = base.query('(always)').first
+    yaml = YAML.safe_load(Factbase::FactAsYaml.new(fact).to_s)
+    assert_equal(%w[Zürich 東京], yaml['city'])
+    assert_equal('España', yaml['country'])
+    assert_equal(Encoding::BINARY, fact.country.encoding)
+  end
+
   def test_preserves_nanoseconds_in_time_values
     fact = Factbase.new.insert
     times = [123_456_001, 123_456_999].map { |ns| Time.at(1_700_000_000, ns, :nanosecond).utc }
