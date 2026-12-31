@@ -4,9 +4,12 @@
 # SPDX-License-Identifier: MIT
 
 require_relative '../../factbase'
+require_relative 'indexed_values'
 
 # The value-ordered entries shared by the four indexed range operators.
 module Factbase::RangeIndex
+  include Factbase::IndexedValues
+
   private
 
   def entry(maps, prop)
@@ -17,7 +20,7 @@ module Factbase::RangeIndex
       if entry[:facts]
         added = []
         maps.to_a[entry[:count]..].each_with_index do |fact, i|
-          fact[prop]&.each { |value| added << [_floored(value), fact, entry[:count] + i] }
+          column(fact[prop]).each { |value| added << [_floored(value), fact, entry[:count] + i] }
         end
         entry[:facts] = merge(entry[:facts], added)
       end
