@@ -37,6 +37,24 @@ class TestCachedQuery < Factbase::Test
     assert_equal(['P-100'], query.one(fb, fallback: 'missing'))
   end
 
+  def test_changing_an_array_element_does_not_change_cached_queries
+    fb = Factbase::CachedFactbase.new(Factbase.new)
+    expr = '(either (concat "P-" "100") (concat "Q-" "1"))'
+    query = fb.query(expr)
+    query.one.first.replace('printed')
+    assert_equal(['P-100'], query.one)
+    assert(fb.query("(eq #{expr} \"P-100\")").one)
+  end
+
+  def test_changing_a_time_in_a_list_does_not_change_the_cached_term
+    fb = Factbase::CachedFactbase.new(Factbase.new)
+    expr = '(either (to_time 0) (to_time 1))'
+    query = fb.query(expr)
+    query.one.first.localtime('+05:00')
+    assert_predicate(query.one.first, :utc?)
+    assert_predicate(fb.query("(either #{expr} (to_time 2))").one.first, :utc?)
+  end
+
   def test_each_stops_when_the_caller_breaks
     fb = Factbase::CachedFactbase.new(Factbase.new, {})
     [1, 2, 3, 0, 4].each { |v| fb.insert.foo = v }
@@ -264,5 +282,15 @@ class TestCachedQuery < Factbase::Test
     refute_equal(latin, windows, 'ISO-8859-1 and Windows-1251 bytes printed identically')
     refute_equal(latin, binary, 'ISO-8859-1 and binary bytes printed identically')
     refute_equal(windows, binary, 'Windows-1251 and binary bytes printed identically')
+  end
+
+  def test_does_not_let_the_caller_change_the_cached_answer
+    fb = Factbase::CachedFactbase.new(Factbase.new)
+    f = fb.insert
+    f.a = 1
+    f.a = 2
+    query = '(agg (exists a) (first a))'
+    fb.query(query).one << 99
+    assert_equal([1, 2], fb.query(query).one)
   end
 end

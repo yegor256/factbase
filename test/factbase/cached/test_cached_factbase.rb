@@ -138,6 +138,22 @@ class TestCachedFactbase < Factbase::Test
     assert_equal(20, fb.query('(agg (always) (max foo))').one)
   end
 
+  def test_refreshes_static_terms_when_the_same_subset_changes
+    fb = Factbase::CachedFactbase.new(Factbase.new)
+    fb.insert.foo = 9
+    rows = [{ 'foo' => [2] }]
+    query = fb.query('(count)', rows)
+    term = fb.to_term('(plus 1 (count))')
+    assert_equal(1, query.one)
+    assert_equal(2, fb.query(term, rows).one)
+    rows << { 'foo' => [3] }
+    assert_equal(2, query.one)
+    assert_equal(3, fb.query(term, rows).one)
+    rows.clear
+    assert_equal(0, query.one)
+    assert_equal(2, fb.query(term).one)
+  end
+
   def test_query_after_txn_sees_new_facts
     fb = Factbase::CachedFactbase.new(Factbase.new)
     fb.insert.foo = 1
@@ -236,5 +252,83 @@ class TestCachedFactbase < Factbase::Test
     fb.insert.bar = 42
     assert_equal(42, fb.query('(agg (always) (max bar))').one)
     refute(cache.keys.any? { |k| k.is_a?(Array) && k.last == '(max bar)' })
+  end
+
+  def test_traces_every_fact_on_subsequent_runs
+    fb = Factbase::CachedFactbase.new(Factbase.new)
+    3.times { |i| fb.insert.x = i }
+    assert_output("(traced (always)) -> true\n" * 3) do
+      fb.query('(and (exists x) (traced (always)))').each.to_a
+    end
+    assert_output("(traced (always)) -> true\n" * 3) do
+      fb.query('(and (exists x) (traced (always)))').each.to_a
+    end
+  end
+
+  def test_traces_query_with_term_object_on_subsequent_runs
+    fb = Factbase::CachedFactbase.new(Factbase.new)
+    2.times { |i| fb.insert.x = i }
+    term = fb.to_term('(and (exists x) (traced (always)))')
+    assert_output("(traced (always)) -> true\n" * 2) do
+      fb.query(term).each.to_a
+    end
+    assert_output("(traced (always)) -> true\n" * 2) do
+      fb.query(term).each.to_a
+    end
+  end
+
+  def test_determines_cacheability_correctly
+    fb = Factbase::CachedFactbase.new(Factbase.new)
+    assert(fb.__send__(:cacheable?, fb.to_term('(eq x 1)')))
+    assert(fb.__send__(:cacheable?, fb.to_term("(eq title 'traced')")))
+    assert(fb.__send__(:cacheable?, fb.to_term('(eq traced 1)')))
+    refute(fb.__send__(:cacheable?, fb.to_term('(eq x $x)')))
+    refute(fb.__send__(:cacheable?, fb.to_term('(traced (always))')))
+    refute(fb.__send__(:cacheable?, fb.to_term('(and (exists x) (traced (always)))')))
+  end
+
+  def test_caches_query_containing_traced_as_literal_or_property
+    cache = {}
+    fb = Factbase::CachedFactbase.new(Factbase.new, cache)
+    fb.insert.then do |f|
+      f.traced = 'yes'
+      f.title = 'traced'
+    end
+    fb.query("(and (eq traced 'yes') (eq title 'traced'))").each.to_a
+    assert(cache.key?("each #{fb.object_id} (and (eq traced 'yes') (eq title 'traced'))"))
+  end
+
+  def test_refuses_to_cache_when_traced_term_present
+    cache = {}
+    fb = Factbase::CachedFactbase.new(Factbase.new, cache)
+    fb.insert.x = 1
+    assert_output("(traced (always)) -> true\n") do
+      fb.query('(and (exists x) (traced (always)))').each.to_a
+    end
+    refute(cache.key?("each #{fb.object_id} (and (exists x) (traced (always)))"))
+  end
+
+  def test_traces_nested_subterm_on_subsequent_runs
+    fb = Factbase::CachedFactbase.new(Factbase.new)
+    fb.insert.x = 1
+    assert_output("(traced (eq x 1)) -> true\n") do
+      fb.query('(and (always) (traced (eq x 1)))').each.to_a
+    end
+    assert_output("(traced (eq x 1)) -> true\n") do
+      fb.query('(and (always) (traced (eq x 1)))').each.to_a
+    end
+  end
+
+  def test_traces_with_block_on_subsequent_runs
+    fb = Factbase::CachedFactbase.new(Factbase.new)
+    fb.insert.x = 10
+    total = 0
+    assert_output("(traced (always)) -> true\n") do
+      fb.query('(and (exists x) (traced (always)))').each { |f| total += f.x }
+    end
+    assert_output("(traced (always)) -> true\n") do
+      fb.query('(and (exists x) (traced (always)))').each { |f| total += f.x }
+    end
+    assert_equal(20, total)
   end
 end

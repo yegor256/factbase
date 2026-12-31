@@ -5,6 +5,7 @@
 
 require_relative '../../factbase'
 require_relative 'cached_fact'
+require_relative 'cached_term'
 
 # Query with a cache, a decorator of another query.
 #
@@ -68,8 +69,7 @@ class Factbase::CachedQuery
     return @origin.one(fb, params) unless @cacheable
     key = "one: #{@origin} #{params}"
     @cache[key] = @origin.one(fb, params) unless @cache.key?(key)
-    value = @cache[key]
-    value.is_a?(String) || value.is_a?(Time) ? value.dup : value
+    Factbase::CachedTerm.detached(@cache[key])
   end
 
   # Delete all facts that match the query.
