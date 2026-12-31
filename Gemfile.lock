@@ -23,14 +23,14 @@ GEM
     benchmark (0.5.0)
     builder (3.3.0)
     concurrent-ruby (1.3.8)
-    date (3.6.0)
+    date (3.7.0)
     decoor (0.1.1)
-    drb (2.2.3)
+    drb (2.3.0)
     elapsed (0.3.2)
       loog (~> 0.6)
       tago (~> 0.1)
     ellipsized (0.3.0)
-    erb (6.0.7)
+    erb (6.1.0)
     json (3.3.2)
     language_server-protocol (3.17.0.6)
     lint_roller (1.1.0)
@@ -81,7 +81,7 @@ GEM
       psych (>= 4.0.0)
       tsort
     regexp_parser (2.14.0)
-    rexml (3.4.5)
+    rexml (3.5.2)
     rubocop (1.93.0)
       json (>= 2.3)
       language_server-protocol (~> 3.17.0.2)
@@ -119,7 +119,7 @@ GEM
       rexml
       simplecov (~> 1.0)
     stackprof (0.2.27)
-    stringio (3.2.0)
+    stringio (3.2.3)
     tago (0.7.0)
     threads (0.5.0)
       backtrace (~> 0)
@@ -164,4 +164,4 @@ DEPENDENCIES
   yard (= 0.9.38)
 
 BUNDLED WITH
-   2.6.8
+  4.1.2
