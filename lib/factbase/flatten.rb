@@ -21,10 +21,17 @@ class Factbase::Flatten
   # @return [Array<HashMap>] The hashmaps, but improved
   def it
     @maps
-      .sort_by.with_index { |m, i| [Array(m[@sorter]).map { |v| Factbase::Flatten.key(v) }, i] }
+      .sort_by.with_index { |m, i| [keys(m[@sorter]), i] }
       .map { |m| m.sort.to_h }
-      .map! { |m| m.transform_values { |v| v.size == 1 ? v[0] : v } }
+      .map! { |m| m.transform_values { |v| v.is_a?(Array) && v.size == 1 ? v[0] : v } }
   end
+
+  def keys(values)
+    return [] if values.nil?
+    values = [values] unless values.respond_to?(:each)
+    values.map { |value| Factbase::Flatten.key(value) }
+  end
+  private :keys
 
   # The sorting key of one value: the name of its kind, then the value
   # itself for the kinds that compare, and its text for the rest. Values
