@@ -24,6 +24,22 @@ class TestLazyTaped < Factbase::Test
     assert_predicate(t, :copied?)
   end
 
+  def test_chains_insertions_before_copying_existing_rows
+    origin = [{ 'x' => [1] }]
+    tape = Factbase::LazyTaped.new(origin)
+    first = { 'x' => [2] }
+    last = { 'x' => [2] }
+    assert_same(tape, tape << first << last)
+    assert_equal([first.object_id, last.object_id], tape.inserted)
+    refute_predicate(tape, :copied?)
+    assert_equal(origin + [first, last], tape.to_a)
+    tape.ensure_copied!
+    assert_same(first, tape.find_by_object_id(first.object_id))
+    assert_same(last, tape.find_by_object_id(last.object_id))
+    assert_equal([first.object_id, last.object_id], tape.inserted)
+    assert_equal([{ 'x' => [1] }], origin)
+  end
+
   def test_tracks_insertion
     t = Factbase::LazyTaped.new([])
     t << {}
