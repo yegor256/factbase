@@ -34,6 +34,36 @@ class TestJoin < Factbase::Test
     end
   end
 
+  def test_joins_both_mappings_from_the_selected_rows
+    fb = Factbase.new
+    fb.insert.report = 1
+    [[3, 10, 11], [7, 20, 21], [9, 30, 31]].each do |x, foo, bar|
+      row = fb.insert
+      row.x = x
+      row.foo = foo
+      row.bar = bar
+    end
+    summary = fb.query('(and (exists report) (join "x<=foo,y<=bar" (gt x 5)))').to_a
+    assert_equal(1, summary.size)
+    assert_equal([20, 30], summary.first['x'])
+    assert_equal([21, 31], summary.first['y'])
+    assert_equal([3, 7, 9], fb.query('(exists x)').map(&:x))
+  end
+
+  def test_a_missing_source_does_not_skip_the_next_mapping
+    fb = Factbase.new
+    fb.insert.report = 1
+    fb.insert.item = 'book'
+    fb.insert.price = 99
+    second = fb.insert
+    second.item = 'pen'
+    second.price = 3
+    second.price = 4
+    report = fb.query('(and (exists report) (join "cost <= price, item" (exists item)))').to_a.first
+    assert_equal([3, 4], report['cost'])
+    assert_equal(%w[book pen], report['item'])
+  end
+
   def test_rejects_mapping_with_extra_separator
     term = Factbase::Syntax.new('(join "left<=right<=unexpected" (always))').to_term
     assert_includes(
