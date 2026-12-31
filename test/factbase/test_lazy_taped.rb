@@ -13,6 +13,49 @@ require_relative '../test__helper'
 # Copyright:: Copyright (c) 2024-2026 Yegor Bugayenko
 # License:: MIT
 class TestLazyTaped < Factbase::Test
+  def test_delayed_queries_count_a_committed_insert_only_once
+    fb = Factbase.new
+    fb.insert.id = 1
+    rows = count = nil
+    fb.txn do |tx|
+      rows = tx.query('(always)').each
+      count = tx.query('(count)')
+      tx.insert.id = 2
+      assert_equal(2, count.one)
+    end
+    assert_equal([1, 2], rows.map(&:id))
+    assert_equal(2, count.one)
+  end
+
+  def test_delayed_queries_omit_a_rolled_back_insert
+    fb = Factbase.new
+    rows = count = first = nil
+    fb.txn do |tx|
+      tx.insert.id = 4
+      rows = tx.query('(always)')
+      count = tx.query('(count)')
+      first = tx.query('(first id)')
+      assert_equal([4], first.one)
+      throw(:rollback)
+    end
+    assert_empty(rows.to_a)
+    assert_equal(0, count.one)
+    assert_nil(first.one)
+  end
+
+  def test_delayed_query_keeps_a_row_deleted_in_a_rolled_back_transaction
+    fb = Factbase.new
+    fb.insert.id = 8
+    rows = nil
+    fb.txn do |tx|
+      rows = tx.query('(always)')
+      tx.query('(eq id 8)').delete!
+      assert_empty(rows.to_a)
+      throw(:rollback)
+    end
+    assert_equal([8], rows.map(&:id))
+  end
+
   def test_copied_state
     t = Factbase::LazyTaped.new([{ 'foo' => [1] }])
     refute_predicate(t, :copied?)

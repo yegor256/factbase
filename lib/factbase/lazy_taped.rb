@@ -59,14 +59,17 @@ class Factbase::LazyTaped
   end
 
   def size
+    return @maps.size if finished?
     copied? ? @staged.size : (@origin.size + @staged.size)
   end
 
   def empty?
+    return @maps.empty? if finished?
     copied? ? @staged.empty? : (@origin.empty? && @staged.empty?)
   end
 
   def [](pos)
+    return @maps[pos] if finished?
     return @staged[pos] if copied?
     pos += size if pos.negative?
     return if pos.negative?
@@ -80,8 +83,9 @@ class Factbase::LazyTaped
     @inserted.append(map.object_id)
   end
 
-  def each
+  def each(&)
     return to_enum(__method__) unless block_given?
+    return @maps.each(&) if finished?
     is_copied = copied?
     @origin.each { |m| yield(_tape(m)) } unless is_copied
     staged =
@@ -108,6 +112,7 @@ class Factbase::LazyTaped
   end
 
   def to_a
+    return @maps.dup if finished?
     (copied? ? @staged : (@origin + @staged)).to_a
   end
 
