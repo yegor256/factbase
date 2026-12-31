@@ -67,25 +67,6 @@ class Factbase::TermBase
     raise(ArgumentError, "The '#{@name || @op}' term needs a fact and cannot be used as an aggregate") if fact.nil?
   end
 
-  # Turns facts into plain maps, keeping only the properties they really carry.
-  #
-  # A fact coming out of a query is a +Factbase::Tee+, whose +all_properties+
-  # also lists the names of the query parameters. Reading such a name back gives
-  # NIL, which is not a value any property may have.
-  #
-  # @param [Array<Factbase::Fact>] facts The facts to turn into maps
-  # @return [Array<Hash>] The maps
-  def _flatten(facts)
-    facts.map do |f|
-      f.all_properties.each_with_object({}) do |k, h|
-        v = f[k]
-        h[k] = v unless v.nil?
-      end.tap do |map|
-        map.instance_variable_set(:@factbase_source_map, f._source)
-      end
-    end
-  end
-
   # Read an operand that may be either a property name or a nested term.
   # @param [Integer] pos The position of the operand
   # @param [Factbase::Fact] fact The fact
