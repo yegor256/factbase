@@ -64,10 +64,21 @@ module Factbase::IndexedTerm
   # the same error as the plain factbase does.
   def index(maps, fb, params)
     return if malformed?(self)
+    return if unsupported?(self, params)
+    return if @op == :and && @operands.any? { |o| o.is_a?(Factbase::Term) && unsupported?(o, params) }
     _init_indexes unless @indexes
     @indexes[@op].predict(maps, fb, params) if @indexes.key?(@op)
   rescue ArgumentError
     nil
+  end
+
+  # Let ordinary evaluation report invalid values only if it reaches this comparison.
+  def unsupported?(term, params)
+    return false unless term.op == :eq
+    operand = term.operands[1]
+    return false unless operand.is_a?(Symbol) && operand.to_s.start_with?('$')
+    values = params[operand.to_s]
+    values.is_a?(Array) && values.any? { |v| Factbase::TermBase::TYPES.none? { |type| v.is_a?(type) } }
   end
 
   def _init_indexes
