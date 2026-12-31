@@ -95,7 +95,7 @@ class Factbase::IndexedAnd
   end
 
   def _all_tuples(fact, props)
-    values = props.map { |p| fact[p.to_s] || [] }
+    values = props.map { |p| (fact[p.to_s] || []).uniq { |v| normalize(v) } }
     return [] if values.any?(&:empty?)
     values[0].product(*values[1..])
   end

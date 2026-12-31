@@ -17,6 +17,23 @@ require_relative '../../test__helper'
 # Copyright:: Copyright (c) 2024-2026 Yegor Bugayenko
 # License:: MIT
 class TestIndexedAnd < Factbase::Test
+  def test_indexes_a_fact_once_per_distinct_compound_key
+    index = {}
+    fb = Factbase::IndexedFactbase.new(Factbase.new, index)
+    row = fb.insert
+    16.times do
+      row.amount = 1
+      row.amount = 1.0
+      row.kind = 'sale'
+    end
+    row.kind = 'refund'
+    assert_equal(1, fb.query('(and (eq amount 1) (eq kind "sale"))').count)
+    assert_equal(1, fb.query('(and (eq kind "refund") (eq amount 1.0))').count)
+    assert_equal([1, 1], index.values.first.fetch(:index).values.map(&:size))
+    assert_equal(32, row['amount'].size)
+    assert_equal(17, row['kind'].size)
+  end
+
   def test_predicts_on_and
     term = Factbase::Term.new(:and, [Factbase::Term.new(:eq, [:foo, 42]), Factbase::Term.new(:eq, %i[bar $jeff])])
     term.redress!(Factbase::IndexedTerm, idx: {})
