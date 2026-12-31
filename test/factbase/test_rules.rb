@@ -26,6 +26,26 @@ class TestRules < Factbase::Test
     end
   end
 
+  def test_imports_the_same_batch_the_check_saw_when_the_input_is_reused
+    first = Factbase.new
+    first.insert.units = 8
+    next_batch = Factbase.new
+    next_batch.insert.units = 13
+    buffer = first.export
+    observed = []
+    check = Object.new
+    check.define_singleton_method(:it) do |fact, after|
+      observed << [fact.units, after.size]
+      buffer.replace(next_batch.export)
+    end
+    base = Factbase.new
+    base.insert.units = 5
+    Factbase::Rules.new(base, '(exists units)', check).import(buffer)
+    assert_includes(observed, [8, 2])
+    assert_equal([5, 8], base.query('(always)').map(&:units))
+    assert_equal(next_batch.export, buffer)
+  end
+
   def test_check_with_id
     fb = Factbase::Rules.new(Factbase.new, '(exists foo)', uid: 'id')
     fb.txn do |fbt|
