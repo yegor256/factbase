@@ -32,6 +32,40 @@ class TestToJSON < Factbase::Test
     assert_equal(256, JSON.parse(Factbase::ToJSON.new(fb).json)[0]['foo'][1])
   end
 
+  def test_converts_every_time_in_a_list
+    start = Time.new(2025, 1, 1, 1, 0, 0, '+03:00')
+    finish = Time.new(2025, 1, 1, 23, 0, 0, '-02:00') + Rational(1, 1_000_000_000)
+    values = ['open', start, 7, false, finish, 'closed']
+    fb = Factbase.new([{ '_id' => [7], 'history' => values.dup }])
+    row = JSON.parse(Factbase::ToJSON.new(fb).json).first
+    assert_equal(7, row.fetch('_id'))
+    assert_equal(
+      [
+        'open',
+        '2024-12-31T22:00:00.000000000Z',
+        7,
+        false,
+        '2025-01-02T01:00:00.000000001Z',
+        'closed'
+      ],
+      row.fetch('history')
+    )
+    assert_equal(values, fb.query('(eq _id 7)').each.first['history'])
+    assert_equal(10_800, start.utc_offset)
+    assert_equal(-7200, finish.utc_offset)
+  end
+
+  def test_identifies_a_bad_trailing_element
+    fb = Factbase.new
+    fact = fb.insert
+    fact._id = 49
+    fact.history = 'open'
+    fact.history = "closed\xFF".b
+    error = assert_raises(ArgumentError) { Factbase::ToJSON.new(fb).json }
+    assert_includes(error.message, '#49')
+    assert_includes(error.message, "'history'")
+  end
+
   def test_sort_keys
     fb = Factbase.new
     f = fb.insert
