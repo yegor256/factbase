@@ -113,7 +113,7 @@ class Factbase::LazyTaped
 
   def repack(other)
     ensure_copied!
-    Factbase::Taped.new(other.map { |o| @copies[o] || o }, inserted: @inserted, deleted: @deleted, added: @added)
+    Factbase::Taped.new(remapped(other), inserted: @inserted, deleted: @deleted, added: @added)
   end
 
   def &(other)
@@ -135,8 +135,10 @@ class Factbase::LazyTaped
     live = {}.compare_by_identity
     @staged.each { |copy| live[copy] = copy }
     rows = {}.compare_by_identity
+    @retired = {}.compare_by_identity
     @sources.each do |copy, source|
       next if source.equal?(copy)
+      @retired[copy] = true unless live.key?(copy)
       (rows[source] ||= []) << live[copy]
     end
     rows
@@ -173,7 +175,15 @@ class Factbase::LazyTaped
 
   private
 
+  def remapped(other)
+    return other.map { |o| @copies[o] || o } unless @ordered
+    copies = {}.compare_by_identity
+    @sources.each { |copy, source| (copies[source] ||= []) << copy }
+    other.map { |o| copies[o]&.shift || o }
+  end
+
   def installed(map)
+    return map if @retired&.key?(map)
     source = @sources[map] || map
     copy = @copies[map] || map
     @maps.any? { |m| m.equal?(copy) } ? copy : source

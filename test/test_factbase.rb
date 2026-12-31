@@ -19,6 +19,31 @@ require_relative 'test__helper'
 # Copyright:: Copyright (c) 2024-2026 Yegor Bugayenko
 # License:: MIT
 class TestFactbase < Factbase::Test
+  def test_does_not_write_an_amount_to_every_missing_key_in_a_default_hash
+    map = { 'id' => [1] }
+    map.default = []
+    fb = Factbase.new([map])
+    fb.query('(always)').first.amount = 9
+    assert_equal(0, fb.query('(eq other 9)').count)
+    assert_equal([9], fb.each.first.fetch('amount'))
+    assert_empty(map.default)
+    copy = Factbase.new
+    copy.import(fb.export)
+    assert_equal(9, copy.query('(always)').first.amount)
+  end
+
+  def test_queries_do_not_create_properties_in_a_default_hash
+    map = Hash.new { |hash, key| hash[key] = [] }
+    map['id'] << 1
+    fb = Factbase.new([map])
+    assert_equal(0, fb.query('(exists amount)').count)
+    assert_equal(['id'], map.keys)
+    assert_equal(['id'], fb.each.first.keys)
+    copy = Factbase.new
+    copy.import(fb.export)
+    assert_equal(1, copy.query('(always)').first.id)
+  end
+
   def test_injects_data_correctly
     maps = []
     fb = Factbase.new(maps)
@@ -700,6 +725,35 @@ class TestFactbase < Factbase::Test
     assert_equal([0, 1, 1], [churn.inserted, churn.deleted, churn.added])
     assert_equal([{ 'id' => [1], 'n' => [7] }], fb.each.to_a)
     refute(row.key?('n'))
+  end
+
+  def test_an_indexed_edit_belongs_to_the_survivor_of_a_repeated_row
+    require_relative('../lib/factbase/indexed/indexed_factbase')
+    ['(eq id 1)', '(exists id)', '(and (eq id 1) (eq flag 2))', '(gt id 0)'].each do |expr|
+      row = { 'id' => [1], 'flag' => [2] }
+      fb = Factbase::IndexedFactbase.new(Factbase.new([row, row]))
+      churn =
+        fb.txn do |tx|
+          tx.query(expr).first.n = 7
+          assert_equal(1, tx.query('(not (unique id))').delete!, expr)
+        end
+      assert_equal([0, 1, 1], [churn.inserted, churn.deleted, churn.added], expr)
+      assert_equal([row.merge('n' => [7])], fb.each.to_a, expr)
+      refute(row.key?('n'), expr)
+    end
+  end
+
+  def test_a_deleted_occurrence_does_not_write_into_a_surviving_alias
+    row = { 'id' => [1] }
+    fb = Factbase.new([row, row])
+    removed = nil
+    fb.txn do |tx|
+      removed = tx.query('(always)').to_a.last
+      tx.query('(not (unique id))').delete!
+    end
+    removed.n = 7
+    assert_equal([{ 'id' => [1] }], fb.each.to_a)
+    assert_same(row, fb.each.first)
   end
 
   def test_edits_of_two_occurrences_are_independent_without_a_deletion
