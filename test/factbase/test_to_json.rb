@@ -13,6 +13,17 @@ require_relative '../../lib/factbase/to_json'
 # Copyright:: Copyright (c) 2024-2026 Yegor Bugayenko
 # License:: MIT
 class TestToJSON < Factbase::Test
+  def test_round_trips_picosecond_timestamps
+    fb = Factbase.new
+    times = %w[2024-02-29T12:00:00.123456789001Z 2024-02-29T12:00:00.123456789002Z]
+    f = fb.insert
+    times.each { |stamp| f.at = Time.iso8601(stamp) }
+    f.at = Time.utc(2024, 2, 29, 12) + Rational(1, 3)
+    actual = JSON.parse(Factbase::ToJSON.new(fb).json).first.fetch('at')
+    assert_equal(times, actual.first(2))
+    assert_equal('2024-02-29T12:00:00.333333333Z', actual.last)
+  end
+
   def test_simple_rendering
     fb = Factbase.new
     f = fb.insert
@@ -77,11 +88,27 @@ class TestToJSON < Factbase::Test
     assert_includes(e.message, "'text'", e.message)
   end
 
+  def test_prints_binary_strings_containing_utf8_text
+    fb = Factbase.new
+    row = fb.insert
+    row.name = 'café'.b
+    row.name = '東京'.b
+    assert_equal(%w[café 東京], JSON.parse(Factbase::ToJSON.new(fb).json).first.fetch('name'))
+    assert_equal([Encoding::BINARY, Encoding::BINARY], row['name'].map(&:encoding))
+  end
+
   def test_names_the_property_with_raw_bytes
     fb = Factbase.new
     fb.insert.text = "\xFF\xFE".b
     e = assert_raises(ArgumentError) { Factbase::ToJSON.new(fb).json }
     assert_includes(e.message, "'text'", e.message)
+  end
+
+  def test_sorts_by_the_symbol_used_in_input_maps
+    fb = Factbase.new([{ rank: [8] }, { rank: [2] }])
+    rendered = Factbase::ToJSON.new(fb, :rank).json
+    assert_equal([2, 8], JSON.parse(rendered).map { |row| row.fetch('rank') })
+    assert_equal(Factbase::ToJSON.new(fb, 'rank').json, rendered)
   end
 
   def test_custom_sort_key
