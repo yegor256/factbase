@@ -49,7 +49,7 @@ class Factbase::CachedFactbase
   # @return [Factbase::Term] The term
   def to_term(query)
     t = @origin.to_term(query)
-    t.redress!(Factbase::CachedTerm, cache: @cache)
+    t.redress!(Factbase::CachedTerm, cache: @cache) if builtin?(t)
     t
   end
 
@@ -94,7 +94,7 @@ class Factbase::CachedFactbase
   # @param [Factbase::Term] term The term to inspect
   # @return [Boolean] TRUE if cacheable
   def cacheable?(term)
-    !term.abstract? && !traced?(term)
+    !term.abstract? && !traced?(term) && builtin?(term)
   end
 
   # Check whether the term or any of its sub-terms is traced.
@@ -104,5 +104,11 @@ class Factbase::CachedFactbase
     return false unless term.is_a?(Factbase::Term)
     return true if term.op == :traced
     term.operands.any? { |operand| traced?(operand) }
+  end
+
+  def builtin?(term)
+    return true unless term.is_a?(Factbase::Term)
+    return false unless term.op == :at || Factbase::Term::TERMS.key?(term.op)
+    term.operands.all? { |operand| builtin?(operand) }
   end
 end
