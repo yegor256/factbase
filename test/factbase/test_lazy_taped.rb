@@ -373,6 +373,41 @@ class TestLazyTaped < Factbase::Test
     assert_equal([1, 2], fb.query('(exists late)').each.map(&:id).sort!, 'a write after the commit is lost')
   end
 
+  def test_append_returns_the_property
+    fb = Factbase.new
+    fb.insert.x = 1
+    fb.txn do |txn|
+      values = txn.each.first['x']
+      assert_same(values, values << 2)
+      assert_same(values, values << 3 << 4)
+    end
+    assert_equal([1, 2, 3, 4], fb.each.first['x'])
+  end
+
+  def test_rollback_is_visible_after_append
+    fb = Factbase.new
+    fb.insert.x = 1
+    kept = nil
+    fb.txn do |txn|
+      kept = txn.each.first['x'] << 2
+      assert_equal([1, 2], kept.to_a)
+      throw(:rollback)
+    end
+    assert_equal([1], kept.to_a)
+  end
+
+  def test_appends_after_a_rollback
+    fb = Factbase.new
+    fb.insert.x = 1
+    kept = nil
+    fb.txn do |txn|
+      kept = txn.each.first['x'] << 2
+      raise(Factbase::Rollback)
+    end
+    kept << 3
+    assert_equal([1, 3], fb.each.first['x'])
+  end
+
   def test_keeps_late_write_after_rollback
     fb = Factbase.new
     fb.insert.id = 1
