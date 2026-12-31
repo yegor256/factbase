@@ -69,6 +69,25 @@ class TestTaped < Factbase::Test
     assert_equal(2, t.size)
   end
 
+  def test_tracks_both_passes_of_a_chained_deletion
+    one = { 'x' => [1] }
+    two = { 'x' => [2] }
+    tape = Factbase::Taped.new([one, two])
+    tape.delete_if { |row| row.equal?(one) }.delete_if { |row| row.equal?(two) }
+    assert_predicate(tape, :empty?)
+    assert_equal([one.object_id, two.object_id], tape.deleted)
+  end
+
+  def test_can_defer_deletion_until_a_row_is_inserted
+    tape = Factbase::Taped.new([])
+    pending = tape.delete_if
+    assert_kind_of(Enumerator, pending)
+    row = { 'x' => [1] }
+    tape << row
+    assert_same(tape, pending.each { |map| map.equal?(row) })
+    assert_equal([row.object_id], tape.deleted)
+  end
+
   def test_tracks_deletion
     t = Factbase::Taped.new([{ x: 1 }, { x: 2 }])
     t.delete_if { |m| m[:x] == 1 }
