@@ -49,15 +49,15 @@ class Factbase::Rules
   end
 
   def import(bytes)
-    probe = Factbase.new
-    probe.import(bytes)
     after = Factbase.new
     after.import(@fb.export)
     after.import(bytes)
-    later = Later.new(@uid, @check)
-    probe.query('(always)').each do |f|
-      later.identifiers(f)
-      @check.it(f, after)
+    if after.size > @fb.size
+      later = Later.new(@uid, @check)
+      after.query('(always)').each do |f|
+        later.identifiers(f)
+        @check.it(f, after)
+      end
     end
     @fb.import(bytes)
   end
