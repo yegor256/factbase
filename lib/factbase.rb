@@ -265,6 +265,7 @@ class Factbase
   #
   # The facts that existed in the factbase before importing will remain there.
   # The facts from the incoming byte stream will be added to them.
+  # All incoming properties are validated before any facts are added.
   #
   # This method supports both the original format (Array of maps) and
   # the IndexedFactbase format (Hash with :maps and :idx keys).
@@ -293,10 +294,30 @@ class Factbase
     unless data.is_a?(Array) && data.all?(Hash)
       raise(StandardError, 'The input is not a valid factbase: expected an array of maps')
     end
-    @maps.concat(normalize(data)).tap { yield(data.size) if block_given? }
+    @maps.concat(validated(normalize(data))).tap { yield(data.size) if block_given? }
   end
 
   private
+
+  # Check every property of normalized maps the way a +Fact+ checks a write.
+  # For an empty list, a temporary write checks the name without changing the imported map.
+  # @param [Array<Hash>] maps Maps with String property names
+  # @return [Array<Hash>] The same maps, if all their properties are valid
+  def validated(maps)
+    require_relative('factbase/fact')
+    maps.each do |map|
+      fact = Factbase::Fact.new({})
+      map.each do |key, values|
+        unless key.is_a?(String) && values.is_a?(Array)
+          raise(ArgumentError, 'expected string properties with arrays of values')
+        end
+        fact.method_missing("#{key}=", true) if values.empty?
+        values.each { |value| fact.method_missing("#{key}=", value) }
+      end
+    end
+  rescue ArgumentError => e
+    raise(StandardError, "The input is not a valid factbase: #{e.message}")
+  end
 
   # Normalize Symbol keys and Hash defaults without changing the caller's maps.
   # @param [Array<Hash>, Object] maps Maps or a transaction collection
