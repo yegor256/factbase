@@ -22,7 +22,7 @@ class Factbase::Logged
   # Ctor.
   # @param [Factbase] fb The factbase to decorate
   # @param [Object] log The logging facility
-  # @param [Integer] time_tolerate How many seconds are OK per request
+  # @param [Numeric] time_tolerate Allowed duration in seconds, including fractions
   # @param [Print] tube The tube to use, if log is NIL
   def initialize(fb, log = nil, time_tolerate: 1, tube: nil)
     raise(ArgumentError, 'The "fb" is nil') if fb.nil?
@@ -84,6 +84,9 @@ class Factbase::Logged
   # Printer of log messages.
   class Tube
     def initialize(log, time_tolerate: 1)
+      unless time_tolerate.is_a?(Numeric) && time_tolerate.real?
+        raise(ArgumentError, 'The "time_tolerate" must be a real number of seconds')
+      end
       @log = log
       @time_tolerate = time_tolerate
     end
