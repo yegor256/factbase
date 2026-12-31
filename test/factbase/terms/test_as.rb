@@ -34,4 +34,26 @@ class TestAs < Factbase::Test
       end
     end
   end
+
+  def test_projected_properties_cannot_hide_public_methods
+    fb = Factbase.new
+    fb.insert.value = 123
+    %w[class all_properties _source].each do |name|
+      ["(as #{name} value)", "(join '#{name}<=value' (always))"].each do |query|
+        assert_includes(
+          assert_raises(RuntimeError) { fb.query(query).to_a }.message,
+          "Prohibited prop name '#{name}'", query
+        )
+      end
+    end
+    assert_equal(['value'], fb.query('(always)').first.all_properties)
+  end
+
+  def test_projected_properties_can_still_use_private_kernel_names
+    fb = Factbase.new
+    fb.insert.value = 123
+    row = fb.query('(as warn value)').first
+    assert_equal(123, row.warn)
+    assert_equal([123], row['warn'])
+  end
 end
