@@ -209,6 +209,13 @@ class TestQuery < Factbase::Test
     assert_equal(1, maps.size)
   end
 
+  def test_head_deletes_only_one_equal_fact
+    fb = Factbase.new
+    2.times { fb.insert.x = 1 }
+    assert_equal(1, fb.query('(head 1 (always))').delete!)
+    assert_equal([1], fb.query('(always)').each.map(&:x))
+  end
+
   def test_deletes_only_the_head
     maps = [{ 'foo' => [0] }, { 'foo' => [1] }, { 'foo' => [2] }, { 'foo' => [3] }, { 'foo' => [4] }]
     assert_equal(2, Factbase::Query.new(maps, '(head 2 (exists foo))', Factbase.new).delete!)
