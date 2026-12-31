@@ -183,7 +183,7 @@ class Factbase::Logged
       r = nil
       qry = @fb.query(@term, @maps)
       tail =
-        Factbase::Logged.elapsed do
+        elapsed do
           r =
             qry.each(fb, params) do |f|
               yield(Factbase::Logged::Fact.new(f, tube: @tube))
@@ -205,7 +205,7 @@ class Factbase::Logged
       mono = Process.clock_gettime(Factbase::Logged::MONO)
       r = nil
       tail =
-        Factbase::Logged.elapsed do
+        elapsed do
           r = @fb.query(@term, @maps).one(fb, params)
         end
       q = describe("'#{@termtext}'", params)
@@ -222,7 +222,7 @@ class Factbase::Logged
       mono = Process.clock_gettime(Factbase::Logged::MONO)
       before = total
       tail =
-        Factbase::Logged.elapsed do
+        elapsed do
           r = @fb.query(@term, @maps).delete!(fb)
         end
       raise(StandardError, ".delete! of #{@term.class} returned #{r.class}") unless r.is_a?(Integer)
@@ -250,12 +250,12 @@ class Factbase::Logged
     def total
       @maps.nil? ? @fb.size : @maps.size
     end
-  end
 
-  def self.elapsed
-    Time.now.then do |start|
-      yield
-      "in #{start.ago}"
+    def elapsed
+      Time.now.then do |start|
+        yield
+        "in #{start.ago}"
+      end
     end
   end
 end
