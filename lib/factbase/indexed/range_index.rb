@@ -10,7 +10,8 @@ module Factbase::RangeIndex
   private
 
   def entry(maps, prop)
-    entry = @idx[[maps.object_id, prop, :facts]] ||= { facts: [], count: 0 }
+    key = [maps.object_id, prop, :facts]
+    entry = @idx.fetch(key, nil) || (@idx[key] = { facts: [], count: 0 })
     size = maps.size
     entry.replace(facts: [], count: 0) if size < entry[:count]
     if size > entry[:count]

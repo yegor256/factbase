@@ -23,8 +23,7 @@ class Factbase::IndexedExists
     operand = operand.to_s
     return if operand.start_with?('$')
     key = [maps.object_id, operand, @term.op]
-    @idx[key] = { facts: [], count: 0 } if @idx[key].nil?
-    entry = @idx[key]
+    entry = @idx.fetch(key, nil) || (@idx[key] = { facts: [], count: 0 })
     _feed(maps.to_a, entry, operand)
     maps.respond_to?(:repack) ? maps.repack(entry[:facts]) : entry[:facts]
   end

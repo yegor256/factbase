@@ -15,6 +15,26 @@ require_relative '../../test__helper'
 # Copyright:: Copyright (c) 2024-2026 Yegor Bugayenko
 # License:: MIT
 class TestIndexedFactbase < Factbase::Test
+  def test_distinguishes_the_default_of_an_index_from_a_built_entry
+    origin = Factbase.new
+    row = origin.insert
+    row.qty = 3
+    row.cost = 8
+    origin.insert.qty = 7
+    fallback = {}.freeze
+    index = Hash.new(fallback)
+    fb = Factbase::IndexedFactbase.new(origin, index)
+    [
+      '(eq qty 3)', '(and (eq qty 3) (eq cost 8))', '(not (eq qty 3))',
+      '(exists cost)', '(absent cost)', '(one cost)',
+      '(gt qty 3)', '(gte qty 7)', '(lt qty 7)', '(lte qty 3)'
+    ].each do |q|
+      2.times { assert_equal(1, fb.query(q).count, q) }
+    end
+    refute_empty(index)
+    assert_same(fallback, index.default)
+  end
+
   def test_queries_after_update
     origin = Factbase.new
     fb = Factbase::IndexedFactbase.new(origin)
