@@ -8,6 +8,7 @@ require 'loog'
 require_relative '../../lib/factbase'
 require_relative '../../lib/factbase/cached/cached_factbase'
 require_relative '../../lib/factbase/logged'
+require_relative '../../lib/factbase/term'
 
 # Test.
 # Author:: Yegor Bugayenko (yegor256@gmail.com)
@@ -56,6 +57,27 @@ class TestLogged < Factbase::Test
     assert_equal(2, fb.size)
   end
 
+  def test_logs_only_the_facts_imported_by_this_call
+    log = Loog::Buffer.new
+    origin = Factbase.new
+    origin.insert.other = 7
+    fb = Factbase::Logged.new(origin, log)
+    assert_equal(3, fb.import(Marshal.dump([{ 'id' => [1] }, { 'id' => [2] }])).size)
+    assert_equal([1, 2], fb.query('(exists id)').each.map(&:id))
+    assert_includes(log.to_s, 'Imported 2 fact(s)')
+    assert_raises(StandardError) { fb.import('') }
+    assert_equal(1, log.to_s.scan(/Imported .* fact\(s\)/).size)
+  end
+
+  def test_logs_import_size_through_a_decorator_that_does_not_forward_the_block
+    log = Loog::Buffer.new
+    fb = Factbase::Logged.new(Factbase::CachedFactbase.new(Factbase.new), log)
+    fb.insert
+    fb.import(Marshal.dump([{}, {}]))
+    assert_equal(3, fb.size)
+    assert_includes(log.to_s, 'Imported 2 fact(s)')
+  end
+
   def test_reading_one
     fb = Factbase::Logged.new(Factbase.new, Loog::NULL)
     fb.insert
@@ -74,6 +96,18 @@ class TestLogged < Factbase::Test
     assert_nil(query.one(fb, wanted: [7]))
     assert_includes(log.to_s, "Found [42] (Array) by '#{term}' with {wanted=[42]}")
     assert_includes(log.to_s, "Nothing found by '#{term}' with {wanted=[7]}")
+  end
+
+  def test_describes_utf16_parameters_after_each_and_one
+    plain = Factbase.new
+    key = 'book'.encode('UTF-16LE')
+    plain.insert.label = key
+    log = Loog::Buffer.new
+    fb = Factbase::Logged.new(plain, log)
+    assert_equal(1, fb.query('(eq label $key)').each(fb, key: key).count)
+    assert(fb.query('(eq $key $key)').one(fb, key: key))
+    assert_equal(2, log.to_s.scan('with {key=book}').size)
+    assert_equal(Encoding::UTF_16LE, key.encoding)
   end
 
   def test_shortens_the_value_found_by_one
@@ -95,6 +129,34 @@ class TestLogged < Factbase::Test
     fb.query('(join "foo<=bar" (exists bar))').each.to_a
     refute_includes(buf.to_s, '\'(count)\'')
     refute_includes(buf.to_s, '\'(exists bar)\'')
+  end
+
+  def test_logs_an_insert_made_by_a_term_with_default_context
+    n = :_logged_insert_default
+    Factbase::Term.new(:defn, [n, 'fb.insert.value = 2; fb.size']).evaluate(nil, [], Factbase.new)
+    begin
+      buf = Loog::Buffer.new
+      assert_equal(1, Factbase::Logged.new(Factbase.new, buf).query("(#{n})").one)
+      assert_includes(buf.to_s, 'Inserted new fact #1', buf.to_s)
+      assert_includes(buf.to_s, "Set 'value' to 2 (Integer)", buf.to_s)
+    ensure
+      Factbase::Term.new(:undef, [n]).evaluate(nil, [], Factbase.new)
+    end
+  end
+
+  def test_logs_an_insert_made_by_a_term_in_each_with_default_context
+    n = :_logged_insert_each
+    Factbase::Term.new(:defn, [n, 'fb.insert.value = 3 if fb.size == 1; true']).evaluate(nil, [], Factbase.new)
+    begin
+      buf = Loog::Buffer.new
+      fb = Factbase::Logged.new(Factbase.new, buf)
+      fb.insert.seed = 1
+      fb.query("(#{n})").each.to_a
+      assert_equal(2, fb.size)
+      assert_includes(buf.to_s, "Set 'value' to 3 (Integer)", buf.to_s)
+    ensure
+      Factbase::Term.new(:undef, [n]).evaluate(nil, [], Factbase.new)
+    end
   end
 
   def test_with_txn
@@ -157,7 +219,12 @@ class TestLogged < Factbase::Test
   def test_with_txn_rollback
     log = Loog::Buffer.new
     fb = Factbase::Logged.new(Factbase.new, log)
-    assert_predicate(fb.txn { raise(Factbase::Rollback) }, :zero?)
+    assert_predicate(
+      fb.txn do |fbt|
+        fbt.insert.foo = 1
+        raise(Factbase::Rollback)
+      end, :zero?
+    )
     assert_equal(0, fb.size)
     assert_includes(log.to_s, 'rolled back', log)
     refute_includes(log.to_s, 'didn\'t touch', log)
