@@ -23,6 +23,39 @@ class TestCachedFactbase < Factbase::Test
     assert_equal([42], fb.query('(always)').map(&:x))
   end
 
+  def test_scopes_sums_to_the_owner
+    cache = {}
+    context = Factbase.new
+    left = Factbase::CachedFactbase.new(Factbase.new([{ 'x' => [2] }]), cache)
+    right = Factbase::CachedFactbase.new(Factbase.new([{ 'x' => [5] }]), cache)
+    assert_equal(2, left.query('(sum x)').one(context))
+    assert_equal(5, right.query('(sum x)').one(context))
+    assert_equal(2, left.query('(sum x)').one(context))
+    assert_equal(5, right.query('(sum x)').one(context))
+  end
+
+  def test_scopes_rows_with_a_shared_context
+    cache = {}
+    context = Factbase.new
+    left = Factbase::CachedFactbase.new(Factbase.new([{ 'x' => [2] }]), cache)
+    right = Factbase::CachedFactbase.new(Factbase.new([{ 'x' => [5] }]), cache)
+    assert_equal([2], left.query('(always)').each(context).map(&:x))
+    assert_equal([5], right.query('(always)').each(context).map(&:x))
+    assert_equal([2], left.query('(always)').each(context).map(&:x))
+    assert_equal([5], right.query('(always)').each(context).map(&:x))
+  end
+
+  def test_edits_only_the_queried_factbase
+    cache = {}
+    context = Factbase.new
+    left = Factbase.new([{ 'x' => [2] }])
+    right = Factbase.new([{ 'x' => [5] }])
+    Factbase::CachedFactbase.new(left, cache).query('(always)').each(context).to_a
+    Factbase::CachedFactbase.new(right, cache).query('(always)').each(context) { |fact| fact.seen = true }
+    assert_empty(left.query('(exists seen)').to_a)
+    assert_equal([5], right.query('(exists seen)').map(&:x))
+  end
+
   def test_inserts_and_queries
     fb = Factbase::CachedFactbase.new(Factbase.new)
     f = fb.insert
