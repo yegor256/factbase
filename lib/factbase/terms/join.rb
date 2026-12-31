@@ -36,11 +36,7 @@ class Factbase::Join < Factbase::TermBase
           pieces
         end
         .map! { |j| j.size == 1 ? [j[0], j[0]] : j }
-    term = @operands[1]
-    unless term.is_a?(Factbase::Term) || term.is_a?(Factbase::TermBase)
-      raise(ArgumentError, "A term is expected, but '#{term}' provided")
-    end
-    subset = fb.query(term, maps).each(fb, fact).to_a
+    subset = fb.query(predicate(@operands[1]), maps).each(fb, fact).to_a
     subset.each do |s|
       jumps.each do |to, from|
         s[from]&.each do |v|

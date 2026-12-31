@@ -59,4 +59,14 @@ class TestJoin < Factbase::Test
       assert_includes(assert_raises(RuntimeError) { fb.query("(join '#{j}' (eq id 1))").each.to_a }.message, j)
     end
   end
+
+  def test_join_forwards_the_outer_fact_to_a_concrete_selector
+    maps = [{ 'x' => [1], 'title' => ['a'] }, { 'x' => [2], 'title' => ['b'] }]
+    join = Factbase::Join.new(['name<=title', Factbase::Eq.new(%i[x $ref])])
+    { 2 => 'b', 1 => 'a' }.each do |id, name|
+      target = Factbase::Accum.new(fact('ref' => [id]), {}, false)
+      assert(join.evaluate(target, maps, Factbase.new))
+      assert_equal([name], target['name'])
+    end
+  end
 end

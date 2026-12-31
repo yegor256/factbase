@@ -63,6 +63,15 @@ class Factbase::TermBase
     raise(ArgumentError, "Too few (#{c}) operands for '#{name}' (#{num} expected)") if c < num
   end
 
+  # Prepare a nested query without parsing a concrete predicate as text.
+  # @param [Object] term The selection operand
+  # @return [Factbase::Term] A selector suitable for a query
+  def predicate(term)
+    return term if term.is_a?(Factbase::Term)
+    raise(ArgumentError, "A term is expected, but '#{term}' provided") unless term.is_a?(Factbase::TermBase)
+    Factbase::Term::Selector.new(term)
+  end
+
   def the_fact(fact)
     raise(ArgumentError, "The '#{@name || @op}' term needs a fact and cannot be used as an aggregate") if fact.nil?
   end
