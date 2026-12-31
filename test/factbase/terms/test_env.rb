@@ -18,6 +18,27 @@ class TestEnv < Factbase::Test
     assert_equal('bar', Factbase::Env.new(['FOO', '']).evaluate(fact, [], Factbase.new))
   end
 
+  def test_wide_environment_names
+    key = 'FACTBASE_TEST_ENV_WIDE_KEY'
+    original = ENV.fetch(key, nil)
+    fb = Factbase.new
+    fb.insert.id = 1
+    found = fb.query('(eq (env $key "offline") "online")')
+    fallback = fb.query('(eq (env $key "offline") "offline")')
+    %w[UTF-16LE UTF-16BE UTF-32BE].each do |enc|
+      name = key.encode(enc).freeze
+      ENV.store(key, 'online')
+      assert_equal(1, found.each(fb, key: name).count)
+      assert_equal(enc, name.encoding.name)
+      ENV.store(key, '')
+      assert_equal(1, fallback.each(fb, key: name).count)
+      ENV.delete(key)
+      assert_equal(1, fallback.each(fb, key: name).count)
+    end
+  ensure
+    ENV.store(key, original)
+  end
+
   def test_default
     ENV.delete('FOO')
     assert_equal('мой друг', Factbase::Env.new(['FOO', 'мой друг']).evaluate(fact, [], Factbase.new))

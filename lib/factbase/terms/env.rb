@@ -26,6 +26,7 @@ class Factbase::Env < Factbase::TermBase
     return if n.nil?
     name = n[0]
     raise(ArgumentError, "A string is expected as first argument of 'env'") unless name.is_a?(String)
+    name = name.encode(Encoding::UTF_8) unless name.encoding.ascii_compatible?
     value = ENV.fetch(name, nil)
     if value.nil? || value.empty?
       d = _values(1, fact, maps, fb)
