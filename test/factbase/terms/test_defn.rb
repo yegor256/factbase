@@ -214,4 +214,20 @@ class TestDefn < Factbase::Test
     end
     refute(Factbase::Term.private_method_defined?(:_bad_query_probe, false))
   end
+
+  def test_defines_a_term_again_after_removal_in_the_same_expression
+    fb = Factbase.new
+    name = @defn_name
+    define = "(defn #{name} 'true')"
+    assert(fb.query("(and #{define} (undef #{name}) #{define} (#{name}))").one)
+    assert(fb.query("(#{name})").one)
+  end
+
+  def test_keeps_the_last_removal_even_inside_a_condition
+    fb = Factbase.new
+    name = @defn_name
+    remove = "(when (always) (undef #{name}))"
+    assert(fb.query("(and #{remove} (defn #{name} 'true') #{remove})").one)
+    assert_includes(assert_raises(RuntimeError) { fb.query("(#{name})").one }.message, "There is no term '#{name}'")
+  end
 end
