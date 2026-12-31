@@ -4,9 +4,12 @@
 # SPDX-License-Identifier: MIT
 
 require_relative '../../factbase'
+require_relative 'indexed_positions'
 
 # Indexed term 'and'.
 class Factbase::IndexedAnd
+  include Factbase::IndexedPositions
+
   def initialize(term, idx)
     @term = term
     @idx = idx
@@ -14,40 +17,33 @@ class Factbase::IndexedAnd
 
   def predict(maps, fb, params)
     return if @idx.nil?
-    key = [maps.object_id, @term.operands.first, @term.op]
     r = nil
     if @term.operands.all? { |o| o.op == :eq } && @term.operands.size > 1 \
       && @term.operands.all? { |o| o.operands.first.is_a?(Symbol) && _scalar?(o.operands[1]) }
       props = @term.operands.map { |o| o.operands.first }.sort!
       key = [maps.object_id, props, :multi_and_eq_positions]
-      entry = @idx[key]
       maps_array = maps.to_a
-      if entry.nil? || entry[:indexed_count] > maps_array.size
-        entry = { index: {}, indexed_count: 0 }
-        @idx[key] = entry
-      end
-      if entry[:indexed_count] < maps_array.size
-        maps_array[entry[:indexed_count]..].each_with_index do |m, i|
-          _all_tuples(m, props).each do |t|
-            key = t.map { |value| normalize(value) }
-            entry[:index][key] ||= []
-            entry[:index][key] << (entry[:indexed_count] + i)
+      buckets =
+        positions(key, maps_array) do |map, index, position|
+          _all_tuples(map, props).each do |tuple|
+            item = tuple.map { |value| normalize(value) }
+            index[item] ||= []
+            index[item] << position
           end
         end
-        entry[:indexed_count] = maps_array.size
-      end
-      tuples = Enumerator.product(
-        *@term.operands.sort_by { |o| o.operands.first }.map do |o|
+      groups =
+        @term.operands.sort_by { |o| o.operands.first }.map do |o|
           if o.operands[1].is_a?(Symbol)
             params[o.operands[1].to_s] || []
           else
             [o.operands[1]]
           end
         end
-      )
+      return unless groups.all? { |keys| keys.all? { |v| Factbase::TermBase::TYPES.include?(v.class) } }
+      tuples = Enumerator.product(*groups)
       j =
         tuples.flat_map do |t|
-          entry[:index][t.map { |value| normalize(value) }] || []
+          buckets[t.map { |value| normalize(value) }] || []
         end
       j.uniq!
       j.sort!

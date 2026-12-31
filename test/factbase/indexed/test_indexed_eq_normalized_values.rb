@@ -22,6 +22,35 @@ class TestIndexedEqNormalizedValues < Factbase::Test
     assert_equal([2], raw.query('(always)').map(&:id))
   end
 
+  def test_refreshes_positions_when_the_scope_is_reordered
+    ['(eq x 1)', '(and (eq x 1) (eq y 4))'].each do |expression|
+      scope = [{ 'x' => [1], 'y' => [4] }, { 'x' => [2], 'y' => [4] }]
+      query = Factbase::IndexedFactbase.new(Factbase.new).query(expression, scope)
+      assert_equal([1], query.map(&:x), expression)
+      scope.reverse!
+      assert_equal([1], query.map(&:x), expression)
+      scope.reverse!
+      scope << { 'x' => [1], 'y' => [4] }
+      assert_equal([1, 1], query.map(&:x), expression)
+    end
+  end
+
+  def test_refreshes_positions_when_the_backing_array_is_reordered
+    ['(eq x 1)', '(and (eq x 1) (eq y 4))'].each do |expression|
+      rows = [{ 'x' => [1], 'y' => [4] }, { 'x' => [2], 'y' => [4] }]
+      indexed = Factbase::IndexedFactbase.new(Factbase.new(rows))
+      query = indexed.query(expression)
+      assert_equal([1], query.map(&:x), expression)
+      rows.reverse!
+      assert_equal([1], query.map(&:x), expression)
+      rows.reverse!
+      rows << { 'x' => [1], 'y' => [4] }
+      assert_equal([1, 1], query.map(&:x), expression)
+      rows.rotate!
+      assert_equal([1, 1], indexed.to_term(expression).predict(rows, indexed, {}).map { |m| m['x'].first })
+    end
+  end
+
   def test_keeps_distinct_facts_without_repeating_normalized_values
     raw = Factbase.new
     2.times do |id|
