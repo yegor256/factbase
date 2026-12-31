@@ -65,4 +65,17 @@ class TestPrev < Factbase::Test
     end
     assert_equal([4], fb.query('(eq status (prev status))').each.to_a.map(&:id))
   end
+
+  def test_remembers_the_parameter_values_of_the_previous_row
+    fb = Factbase.new
+    3.times { |i| fb.insert.id = i + 1 }
+    label = +'draft'
+    values = []
+    fb.query('(as previous (prev $label))').each(fb, label: [label]) do |row|
+      label.replace("revision-#{row.id}")
+      values << row['previous']
+    end
+    assert_equal([nil, ['draft'], ['revision-1']], values)
+    assert_equal('revision-3', label)
+  end
 end

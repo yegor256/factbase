@@ -21,6 +21,8 @@ class Factbase::Prev < Factbase::TermBase
   # @return [Object] The previous value
   def evaluate(fact, maps, fb)
     assert_args(1)
-    @prev.tap { @prev = _values(0, fact, maps, fb) }
+    @prev.tap do
+      @prev = _values(0, fact, maps, fb)&.map { |v| v.frozen? ? v : v.dup }
+    end
   end
 end
