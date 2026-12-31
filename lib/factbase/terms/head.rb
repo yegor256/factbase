@@ -21,16 +21,24 @@ class Factbase::Head < Factbase::TermBase
   # @param [Factbase] _fb Factbase to use for sub-queries
   # @return [Boolean] Always true
   def evaluate(_fact, _maps, _fb)
+    validate
     true
   end
 
   def predict(maps, fb, params)
+    validate
+    max, term = @operands
+    _flatten(fb.query(term, maps).each(fb, params).take([max, maps.size].min))
+  end
+
+  private
+
+  def validate
     assert_args(2)
     max = @operands[0]
     raise(ArgumentError, "An integer is expected as first argument of '#{@op}'") unless max.is_a?(Integer)
     raise(ArgumentError, "A non-negative count is expected by '#{@op}', but #{max} provided") if max.negative?
     term = @operands[1]
     raise(ArgumentError, "A term is expected, but '#{term}' provided") unless term.is_a?(Factbase::Term)
-    _flatten(fb.query(term, maps).each(fb, params).take([max, maps.size].min))
   end
 end

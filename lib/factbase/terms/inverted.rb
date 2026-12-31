@@ -20,13 +20,20 @@ class Factbase::Inverted < Factbase::TermBase
   # @param [Factbase] _fb Factbase to use for sub-queries
   # @return [Boolean] Whether the value is inverted
   def evaluate(_fact, _maps, _fb)
+    validate
     true
   end
 
   def predict(maps, fb, params)
+    validate
+    _flatten(fb.query(@operands[0], maps).each(fb, params).to_a.reverse)
+  end
+
+  private
+
+  def validate
     assert_args(1)
     term = @operands[0]
     raise(ArgumentError, "A term is expected, but '#{term}' provided") unless term.is_a?(Factbase::Term)
-    _flatten(fb.query(term, maps).each(fb, params).to_a.reverse)
   end
 end
