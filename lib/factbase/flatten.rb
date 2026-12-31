@@ -3,6 +3,7 @@
 # SPDX-FileCopyrightText: Copyright (c) 2024-2026 Yegor Bugayenko
 # SPDX-License-Identifier: MIT
 
+require 'time'
 require_relative '../factbase'
 
 # Make maps suitable for printing.
@@ -11,6 +12,22 @@ require_relative '../factbase'
 # Copyright:: Copyright (c) 2024-2026 Yegor Bugayenko
 # License:: MIT
 class Factbase::Flatten
+  # Render UTC with at least nine decimal places. A repeating fraction
+  # has no exact ISO 8601 representation, so keep nanoseconds for it.
+  # @param [Time] time The timestamp to print
+  # @return [String] The ISO 8601 value
+  def self.timestamp(time)
+    divisor = time.subsec.denominator
+    digits = 0
+    while divisor > 1
+      factor = divisor.gcd(10)
+      return time.getutc.iso8601(9) if factor == 1
+      divisor /= factor
+      digits += 1
+    end
+    time.getutc.iso8601([digits, 9].max)
+  end
+
   # Constructor.
   def initialize(maps, sorter = '_id')
     @maps = maps

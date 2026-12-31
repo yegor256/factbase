@@ -52,6 +52,6 @@ class Factbase::ToJSON
         "##{map['_id']} is not valid UTF-8 and JSON cannot hold it"
       )
     end
-    val.is_a?(Time) ? val.getutc.iso8601(9) : val
+    val.is_a?(Time) ? Factbase::Flatten.timestamp(val) : val
   end
 end
