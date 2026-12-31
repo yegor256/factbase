@@ -29,6 +29,7 @@ class Factbase::IndexedEq
     entry = @idx[key]
     _feed(maps.to_a, entry, first_operand)
     keys = _resolve(second_operand, params)
+    return unless keys.all? { |v| Factbase::TermBase::TYPES.include?(v.class) }
     matches = keys.flat_map { |k| entry[:facts][normalize(k)] || [] }
     matches = matches.uniq(&:object_id).sort_by { |m| entry[:pos][m] } if keys.size > 1
     maps.respond_to?(:repack) ? maps.repack(matches) : matches
@@ -49,10 +50,6 @@ class Factbase::IndexedEq
     item.is_a?(String) || item.is_a?(Time) || item.is_a?(Integer) || item.is_a?(Float)
   end
 
-  # @todo #1213:60min Notice a fact replaced in the scoped array without a change of its size.
-  #  Every index, the range ones included, only compares the size of the array with the
-  #  count it has seen, so it rebuilds when the array shrinks but keeps answering with the
-  #  old fact when one element is swapped for another and the size stays the same.
   def _feed(facts, entry, operand)
     if entry[:count] > facts.size
       entry[:facts] = {}
