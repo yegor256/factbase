@@ -62,4 +62,34 @@ class TestWhen < Factbase::Test
       )
     end
   end
+
+  def test_boolean_literals_in_either_position
+    fb = Factbase.new
+    [true, false].repeated_permutation(2) do |condition, consequence|
+      assert_equal(!condition || consequence, fb.query("(when #{condition} #{consequence})").one)
+    end
+  end
+
+  def test_reads_boolean_properties_and_parameters_like_other_logical_terms
+    fb = Factbase.new
+    [false, true].repeated_permutation(2).with_index do |(condition, consequence), index|
+      row = fb.insert
+      row.id = index
+      row.active = condition
+      row.paid = consequence
+    end
+    assert_equal([0, 1, 3], fb.query('(when active paid)').map(&:id))
+    assert_equal([0, 1], fb.query('(when active $ok)').each(fb, ok: [false]).map(&:id))
+    assert_equal([1, 3], fb.query('(when $required paid)').each(fb, required: [true]).map(&:id))
+    assert_equal([0, 1, 2, 3], fb.query('(when missing paid)').map(&:id))
+  end
+
+  def test_rejects_a_non_boolean_property_only_when_it_is_read
+    fb = Factbase.new
+    fb.insert.code = 42
+    assert_equal([42], fb.query('(when false code)').map(&:code))
+    ['(when true code)', '(when code true)'].each do |text|
+      assert_includes(assert_raises(RuntimeError) { fb.query(text).to_a }.message, 'Boolean is expected')
+    end
+  end
 end
