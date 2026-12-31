@@ -14,7 +14,7 @@ class Factbase::Flatten
   # Constructor.
   def initialize(maps, sorter = '_id')
     @maps = maps
-    @sorter = sorter
+    @sorter = sorter.is_a?(Symbol) ? sorter.to_s : sorter
   end
 
   # Improve the maps.
