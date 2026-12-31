@@ -214,6 +214,17 @@ class TestIndexedFactbase < Factbase::Test
     assert_empty(idx, 'Index should be cleared after modifying existing fact via abstract query')
   end
 
+  def test_decodes_a_plain_export_once
+    fb = Factbase::IndexedFactbase.new(Factbase.new)
+    fb.insert.code = 1
+    assert_equal([1], fb.query('(eq code 1)').each.map(&:code))
+    loads = 0
+    probe = TracePoint.new(:c_call, :call) { |t| loads += 1 if t.method_id == :load && t.self == Marshal }
+    probe.enable { fb.import(Marshal.dump([{ code: [2] }])) }
+    assert_equal(1, loads)
+    assert_equal([2], fb.query('(eq code 2)').each.map(&:code))
+  end
+
   def test_import_backward_compatibility
     fb1 = Factbase.new
     fb1.insert.foo = 42

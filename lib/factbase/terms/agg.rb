@@ -29,7 +29,17 @@ class Factbase::Agg < Factbase::TermBase
     unless term.is_a?(Factbase::Term) || term.is_a?(Factbase::TermBase)
       raise(ArgumentError, "A term is expected, but '#{term}' provided")
     end
-    term.evaluate(nil, fb.query(selector, maps).each(fb, Context.new(fact)).to_a, fb)
+    term.evaluate(nil, fb.query(selector, maps).each(fb, params(fact)).to_a, fb)
+  end
+
+  private
+
+  # Extract the parameters made available to the outer query.
+  # @param [Factbase::Fact] fact The fact being evaluated
+  # @return [Hash] Parameters indexed by their names
+  def params(fact)
+    return {} if fact.nil?
+    Context.new(fact)
   end
 
   # Values available to the selector of an aggregation.
