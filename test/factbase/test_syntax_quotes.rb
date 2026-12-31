@@ -34,6 +34,56 @@ class TestSyntaxQuotes < Factbase::Test
     end
   end
 
+  def test_queries_escaped_quotes_after_odd_backslash_runs
+    ["'", '"'].product(["'", '"'], (0..4).to_a).each do |delimiter, quote, count|
+      value = "a#{'\\' * count}#{quote}b"
+      query = "(eq path #{delimiter}a#{'\\' * ((count * 2) + 1)}#{quote}b#{delimiter})"
+      fb = Factbase.new
+      fb.insert.path = value
+      fb.insert.path = "a#{'\\' * (count + 1)}#{quote}b"
+      fb.insert.path = "a#{quote}b" unless count.zero?
+      assert_equal(value, Factbase::Syntax.new(query).to_term.operands[1], query)
+      assert_equal([value], fb.query(query).each.map(&:path), query)
+    end
+  end
+
+  def test_queries_trailing_backslashes_after_even_runs
+    ["'", '"'].product((1..4).to_a).each do |delimiter, count|
+      value = "tail#{'\\' * count}"
+      query = "(eq path #{delimiter}tail#{'\\' * (count * 2)}#{delimiter})"
+      fb = Factbase.new
+      fb.insert.path = value
+      assert_equal(value, Factbase::Syntax.new(query).to_term.operands[1], query)
+      assert_equal([value], fb.query(query).each.map(&:path), query)
+    end
+  end
+
+  def test_preserves_even_runs_before_unescaped_other_quotes
+    ["'", '"'].product([2, 4, 6, 8]).each do |delimiter, count|
+      value = "a#{'\\' * count}#{delimiter == "'" ? '"' : "'"}b"
+      query = "(eq path #{delimiter}#{value}#{delimiter})"
+      fb = Factbase.new
+      fb.insert.path = value
+      assert_equal(value, Factbase::Syntax.new(query).to_term.operands[1], query)
+      assert_equal([value], fb.query(query).each.map(&:path), query)
+    end
+  end
+
+  def test_round_trips_backslashes_and_quotes_through_printed_queries
+    values = ["'", '"'].product((0..4).to_a).map! { |quote, count| "a#{'\\' * count}#{quote}b" }
+    values += (1..4).flat_map { |count| ["dir#{'\\' * count}", "a#{'\\' * count}b"] }
+    values << "a\\'b\\\\\"c\\"
+    values.each do |value|
+      fb = Factbase.new
+      fb.insert.path = value
+      query = Factbase::Term.new(:eq, [:path, value]).to_s
+      parsed = Factbase::Syntax.new(query).to_term
+      assert_equal(value, parsed.operands[1], query)
+      assert_equal(query, parsed.to_s)
+      assert_equal([value], fb.query(query).each.map(&:path), query)
+    end
+  end
+
   def test_reads_a_multibyte_character_that_ends_in_a_backslash_byte
     { 'Shift_JIS' => 'ソ', 'Big5' => '許' }.each do |enc, c|
       assert_equal(0x5c, c.encode(enc).getbyte(-1), "#{c} does not end in 0x5C in #{enc}")
