@@ -3,6 +3,7 @@
 # SPDX-FileCopyrightText: Copyright (c) 2024-2026 Yegor Bugayenko
 # SPDX-License-Identifier: MIT
 
+require_relative '../fact'
 require_relative 'base'
 # The 'first' term is used to retrieve the value of a specified key from the first map in a set of maps.
 class Factbase::First < Factbase::TermBase
@@ -25,6 +26,6 @@ class Factbase::First < Factbase::TermBase
     raise(ArgumentError, "A symbol is expected, but #{k} provided") unless k.is_a?(Symbol)
     first = maps[0]
     return if first.nil?
-    first[k.to_s]&.dup
+    Factbase::Fact.new(first)[k]
   end
 end
