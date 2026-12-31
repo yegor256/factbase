@@ -36,20 +36,21 @@ class TestIndexedRangeManyValues < Factbase::Test
     fb = Factbase::IndexedFactbase.new(Factbase.new)
     [3, 5, 1].each { |v| fb.insert.x = v }
     assert_equal([5], fb.query('(gt x 3)').each.map(&:x))
-    sorts = []
-    probe =
-      TracePoint.new(:c_call) do |call|
-        sorts << call.self.size if call.self.is_a?(Array) && %i[sort! sort_by!].include?(call.method_id)
+    assert_empty(
+      _range_sorts do
+        assert_equal([3, 5], fb.query('(gte x 3)').each.map(&:x))
+        assert_equal([1], fb.query('(lt x 3)').each.map(&:x))
+        assert_equal([3, 1], fb.query('(lte x 3)').each.map(&:x))
       end
-    probe.enable do
-      assert_equal([3, 5], fb.query('(gte x 3)').each.map(&:x))
-      assert_equal([1], fb.query('(lt x 3)').each.map(&:x))
-      assert_equal([3, 1], fb.query('(lte x 3)').each.map(&:x))
-    end
-    assert_empty(sorts)
+    )
+  end
+
+  def test_sorts_only_the_added_values_after_a_warm_query
+    fb = Factbase::IndexedFactbase.new(Factbase.new)
+    [3, 5, 1].each { |v| fb.insert.x = v }
+    assert_equal([3], _range_sorts { assert_equal([5], fb.query('(gt x 3)').each.map(&:x)) })
     [4, 0].each { |v| fb.insert.x = v }
-    probe.enable { assert_equal([3, 1, 0], fb.query('(lte x 3)').each.map(&:x)) }
-    assert_equal([2], sorts)
+    assert_equal([2], _range_sorts { assert_equal([3, 1, 0], fb.query('(lte x 3)').each.map(&:x)) })
   end
 
   def test_range_falls_back_until_an_incompatible_scope_shrinks
@@ -66,6 +67,18 @@ class TestIndexedRangeManyValues < Factbase::Test
   end
 
   private
+
+  # Only the shared index sorts new values. Each operator also sorts its
+  # matches back into insertion order, even with a warm index.
+  def _range_sorts(&)
+    source = Factbase::RangeIndex.instance_method(:merge).source_location.first
+    sorts = []
+    TracePoint.new(:c_call) do |call|
+      next unless call.path == source && call.self.is_a?(Array)
+      sorts << call.self.size if %i[sort! sort_by!].include?(call.method_id)
+    end.enable(&)
+    sorts
+  end
 
   def _assert_yields(query, expected)
     plain = Factbase.new
