@@ -47,9 +47,18 @@ class Factbase::Logged
     end
   end
 
+  def import(bytes)
+    started = Process.clock_gettime(MONO)
+    count = nil
+    @origin.import(bytes) { |n| count = n }.tap do
+      count ||= Factbase.new.tap { |fb| fb.import(bytes) }.size
+      @tube.say(started, "Imported #{count} fact(s)")
+    end
+  end
+
   def query(term, maps = nil)
     term = to_term(term) if term.is_a?(String)
-    Query.new(term, maps, @tube, @origin)
+    Query.new(term, maps, @tube, @origin, self)
   end
 
   def txn
@@ -155,11 +164,12 @@ class Factbase::Logged
   class Query
     include Enumerable
 
-    def initialize(term, maps, tube, fb)
+    def initialize(term, maps, tube, fb, top)
       @term = term
       @maps = maps
       @tube = tube
       @fb = fb
+      @top = top
       @termtext = term.is_a?(Factbase::Term) ? term.to_s : term
     end
 
@@ -167,7 +177,7 @@ class Factbase::Logged
       @termtext
     end
 
-    def each(fb = @fb, params = {}, &)
+    def each(fb = @top, params = {}, &)
       return to_enum(__method__, fb, params) unless block_given?
       mono = Process.clock_gettime(Factbase::Logged::MONO)
       r = nil
@@ -191,7 +201,7 @@ class Factbase::Logged
       r
     end
 
-    def one(fb = @fb, params = {})
+    def one(fb = @top, params = {})
       mono = Process.clock_gettime(Factbase::Logged::MONO)
       r = nil
       tail =
@@ -207,7 +217,7 @@ class Factbase::Logged
       r
     end
 
-    def delete!(fb = @fb)
+    def delete!(fb = @top)
       r = nil
       mono = Process.clock_gettime(Factbase::Logged::MONO)
       before = total
@@ -230,7 +240,11 @@ class Factbase::Logged
 
     def describe(term, params)
       return term unless params.is_a?(Hash) && !params.empty?
-      "#{term} with {#{params.map { |key, value| "#{key}=#{value}" }.join(', ')}}"
+      "#{term} with {#{params.map { |key, value| "#{printable(key)}=#{printable(value)}" }.join(', ')}}"
+    end
+
+    def printable(value)
+      value.to_s.encode(Encoding::UTF_8, invalid: :replace, undef: :replace)
     end
 
     def total
