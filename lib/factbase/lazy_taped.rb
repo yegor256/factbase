@@ -99,12 +99,14 @@ class Factbase::LazyTaped
   end
 
   def delete_if
+    return to_enum(__method__) unless block_given?
     ensure_copied!
     @staged.delete_if do |m|
       r = yield(m)
       @deleted.append(source_of(m).object_id) if r
       r
     end
+    self
   end
 
   def to_a

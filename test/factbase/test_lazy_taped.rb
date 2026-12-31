@@ -108,6 +108,26 @@ class TestLazyTaped < Factbase::Test
     assert_equal(42, arr[0]['bar'])
   end
 
+  def test_tracks_both_originals_when_deletions_are_chained
+    origin = [{ 'x' => [1] }, { 'x' => [2] }]
+    tape = Factbase::LazyTaped.new(origin)
+    tape.delete_if { |row| row['x'] == [1] }.delete_if { |row| row['x'] == [2] }
+    assert_predicate(tape, :empty?)
+    assert_equal(origin.map(&:object_id), tape.deleted)
+    assert_equal(2, origin.size)
+  end
+
+  def test_deferring_deletion_keeps_the_tape_lazy
+    tape = Factbase::LazyTaped.new([])
+    pending = tape.delete_if
+    refute_predicate(tape, :copied?)
+    assert_kind_of(Enumerator, pending)
+    row = { 'x' => [1] }
+    tape << row
+    assert_same(tape, pending.each { |map| map.equal?(row) })
+    assert_equal([row.object_id], tape.deleted)
+  end
+
   def test_find_by_object_id
     t = Factbase::LazyTaped.new([])
     map = { 'test' => [1] }
