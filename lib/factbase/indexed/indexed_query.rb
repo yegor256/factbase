@@ -70,7 +70,9 @@ class Factbase::IndexedQuery
   # @return [String|Integer|Float|Time|Array|NilClass] The value evaluated
   def one(fb = @fb, params = {})
     @scope&.refresh
-    nesting { @origin.one(fb, params) }.tap { @fresh.clear }
+    nesting { @origin.one(fb, params) }
+  ensure
+    @fresh.clear
   end
 
   # Delete all facts that match the query.

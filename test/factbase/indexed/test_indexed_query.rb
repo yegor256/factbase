@@ -14,6 +14,19 @@ require_relative '../../test__helper'
 # Copyright:: Copyright (c) 2024-2026 Yegor Bugayenko
 # License:: MIT
 class TestIndexedQuery < Factbase::Test
+  def test_a_failed_scalar_query_does_not_hide_a_later_write
+    base = Factbase.new
+    indexed = Factbase::IndexedFactbase.new(base)
+    order = indexed.insert
+    order.number = 17
+    share = indexed.query('(div 120 (agg (eq region "west") (count)))')
+    assert_includes(assert_raises(Factbase::Term::Wrapped) { share.one(base) }.message, 'Cannot divide by zero')
+    order.region = 'west'
+    assert_equal([17], base.query('(eq region "west")').map(&:number))
+    assert_equal([17], indexed.query('(eq region "west")').map(&:number))
+    assert_equal(120, share.one(base))
+  end
+
   def test_invalidates_indexes_after_partial_deletion_fails
     base = Factbase.new
     indexed = Factbase::IndexedFactbase.new(base)
