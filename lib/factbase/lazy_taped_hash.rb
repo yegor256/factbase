@@ -92,6 +92,18 @@ class Factbase::LazyTaped
       @copied_map[key]
     end
 
+    # Decorate this map's journal before handing it to a caller. Property
+    # arrays obtained through this map share the same recorder.
+    def record
+      @original ||= dup
+      @added = yield(@added)
+    end
+
+    # A query setter already counts the assignment as one operation.
+    def uncounted
+      @original || self
+    end
+
     def tracking_id
       @copied_map ? @copied_map.object_id : @origin.object_id
     end
@@ -112,6 +124,7 @@ class Factbase::LazyTaped
     end
 
     def method_missing(method, *, &)
+      return current_map.__send__(method, *, &) if %i[<= >=].include?(method)
       completed = false
       mutating = method.to_s.end_with?('=', '!') || MUTATING_METHODS.include?(method)
       ensure_copied_map if mutating

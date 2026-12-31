@@ -96,6 +96,54 @@ class TestTallied < Factbase::Test
     assert_equal(2, fb.churn.added)
   end
 
+  def test_counts_map_edits_and_setters_in_one_transaction
+    fb = Factbase::Tallied.new(Factbase.new([{ 'hours' => [2] }]))
+    fb.txn do |tx|
+      map = tx.each.first
+      assert_equal([2], map['hours'].to_a)
+      assert_predicate(tx.churn, :zero?)
+      map['hours'] << 3
+      map['reviewed'] = [true]
+      tx.query('(always)').first.cost = 50
+    end
+    assert_equal(5, fb.query('(sum hours)').one)
+    assert_equal('0i/0d/3a', fb.churn.to_s)
+  end
+
+  def test_counts_a_query_write_once_when_the_subset_contains_a_tallied_map
+    fb = Factbase::Tallied.new(Factbase.new([{ 'hours' => [2] }]))
+    fb.txn do |tx|
+      map = tx.each.first
+      tx.query('(always)', [map]).first.cost = 50
+      assert_equal(1, tx.churn.added)
+      map['hours'] << 4
+    end
+    assert_equal(2, fb.churn.added)
+    assert_equal(50, fb.query('(sum cost)').one)
+    assert_equal(6, fb.query('(sum hours)').one)
+  end
+
+  def test_does_not_count_hash_comparisons_as_writes
+    fb = Factbase::Tallied.new(Factbase.new([{ 'hours' => [2] }]))
+    fb.txn do |tx|
+      map = tx.each.first
+      assert_operator(map, :>=, { 'hours' => [2] })
+      assert_operator(map, :<=, { 'hours' => [2] })
+    end
+    assert_predicate(fb.churn, :zero?)
+  end
+
+  def test_discards_a_rolled_back_map_edit_from_the_tally
+    fb = Factbase::Tallied.new(Factbase.new([{ 'hours' => [2] }]))
+    fb.txn do |tx|
+      tx.each { |row| row['hours'] << 3 }
+      assert_equal(1, tx.churn.added)
+      raise(Factbase::Rollback)
+    end
+    assert_predicate(fb.churn, :zero?)
+    assert_equal(2, fb.query('(sum hours)').one)
+  end
+
   def test_counts_in_txn_after_rollback
     fb = Factbase::Tallied.new(Factbase.new)
     fb.txn do |fbt|

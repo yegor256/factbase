@@ -7,7 +7,7 @@ require 'decoor'
 require 'others'
 require_relative '../factbase'
 require_relative 'churn'
-require_relative 'enumerated'
+require_relative 'lazy_taped_hash'
 
 # A decorator of a Factbase, that counts all operations and then returns
 # an instance of Factbase::Churn.
@@ -25,7 +25,28 @@ class Factbase::Tallied
   end
 
   decoor(:fb)
-  include Factbase::Enumerated
+
+  def each
+    return to_enum(__method__) unless block_given?
+    @fb.each do |map|
+      map.record { |journal| Counted.new(journal, @churn) } if map.is_a?(Factbase::LazyTaped::LazyTapedHash)
+      yield(map)
+    end
+  end
+
+  # A map reached through each can record changes without calling a fact setter.
+  class Counted
+    def initialize(journal, churn)
+      @journal = journal
+      @churn = churn
+    end
+
+    def append(id)
+      @journal.append(id)
+      @churn.append(0, 0, 1)
+    end
+  end
+  private_constant :Counted
 
   def insert
     Fact.new(@fb.insert, @churn).tap { @churn.append(1, 0, 0) }
