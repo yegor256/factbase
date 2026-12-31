@@ -157,12 +157,6 @@ class Factbase::Taped
       self
     end
 
-    def uniq!
-      changed = @origin.uniq!
-      @added.append(@oid) unless changed.nil?
-      changed
-    end
-
     private
 
     def value(item)
