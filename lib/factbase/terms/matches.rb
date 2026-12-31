@@ -54,12 +54,19 @@ class Factbase::Matches < Factbase::TermBase
   end
 
   def matched(value, rx)
-    value.match?(rx)
-  rescue NoMethodError, ArgumentError, Encoding::CompatibilityError => e
+    matches?(value, rx)
+  rescue NoMethodError, ArgumentError, EncodingError => e
     raise(
       RuntimeError,
       "Cannot match #{value.inspect} (#{value.class}) with #{rx.inspect} using (matches): #{e.message}"
     )
+  end
+
+  def matches?(value, rx)
+    value.match?(rx)
+  rescue Encoding::CompatibilityError
+    raise if [value.encoding, rx.encoding].include?(Encoding::BINARY)
+    value.encode(rx.fixed_encoding? ? rx.encoding : Encoding::UTF_8).match?(rx)
   end
 
   def regexp(pattern)
@@ -72,6 +79,9 @@ class Factbase::Matches < Factbase::TermBase
   end
 
   def anchored(source)
+    unless source.encoding.ascii_compatible?
+      return anchored(source.encode(Encoding::UTF_8)).encode(source.encoding)
+    end
     depth = 0
     escaped = false
     property = false
