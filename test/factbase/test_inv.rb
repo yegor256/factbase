@@ -69,6 +69,25 @@ class TestInv < Factbase::Test
     assert_raises(StandardError) { fb.query('(exists a)').take(1).first.b = 'hello' }
   end
 
+  def test_imports_the_values_observed_before_the_caller_refills_its_buffer
+    first = Factbase.new
+    first.insert.units = 4
+    first.insert.units = 7
+    next_batch = Factbase.new
+    next_batch.insert.units = 12
+    buffer = first.export
+    observed = []
+    fb =
+      Factbase::Inv.new(Factbase.new) do |_name, value|
+        observed << value
+        buffer.replace(next_batch.export)
+      end
+    fb.import(buffer)
+    assert_equal([4, 7], observed)
+    assert_equal(observed, fb.query('(always)').map(&:units))
+    assert_equal(next_batch.export, buffer)
+  end
+
   def test_checks_through_find_and_select
     fb =
       Factbase::Inv.new(Factbase.new) do |p, v|

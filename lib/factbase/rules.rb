@@ -52,6 +52,7 @@ class Factbase::Rules
     probe = Factbase.new
     probe.import(bytes)
     after = Factbase.new
+    bytes = bytes.dup
     after.import(@fb.export)
     after.import(bytes)
     later = Later.new(@uid, @check)

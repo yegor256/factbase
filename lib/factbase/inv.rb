@@ -42,6 +42,7 @@ class Factbase::Inv
   end
 
   def import(bytes)
+    bytes = bytes.dup
     probe = Factbase.new
     probe.import(bytes)
     probe.query('(always)').each do |f|
