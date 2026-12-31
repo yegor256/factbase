@@ -45,7 +45,7 @@ class Factbase::ToJSON
   # @return [Object] The value, with a Time turned into ISO 8601
   def plain(map, key, val)
     val = val.dup.force_encoding(Encoding::UTF_8) if val.is_a?(String) && val.encoding == Encoding::BINARY
-    if val.is_a?(String) && !val.valid_encoding?
+    if val.is_a?(String) && broken?(val)
       raise(
         ArgumentError,
         "The value #{val.inspect} of the '#{key}' property of the fact " \
@@ -53,5 +53,12 @@ class Factbase::ToJSON
       )
     end
     val.is_a?(Time) ? Factbase::Flatten.timestamp(val) : val
+  end
+
+  def broken?(val)
+    return !val.valid_encoding? if val.encoding == Encoding::UTF_8
+    !val.encode(Encoding::UTF_8).valid_encoding?
+  rescue EncodingError
+    true
   end
 end

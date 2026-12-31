@@ -24,6 +24,19 @@ class TestToJSON < Factbase::Test
     assert_equal('2024-02-29T12:00:00.333333333Z', actual.last)
   end
 
+  def test_names_the_fact_and_property_when_a_byte_has_no_unicode_mapping
+    fb = Factbase.new
+    row = fb.insert
+    row._id = 48
+    row.note = 'café'.encode('Windows-1252')
+    assert_equal('café', JSON.parse(Factbase::ToJSON.new(fb).json).first.fetch('note'))
+    row.note = (+"\x81").force_encoding('Windows-1252')
+    assert_predicate(row['note'].last, :valid_encoding?)
+    error = assert_raises(ArgumentError) { Factbase::ToJSON.new(fb).json }
+    assert_includes(error.message, '#48')
+    assert_includes(error.message, "'note'")
+  end
+
   def test_simple_rendering
     fb = Factbase.new
     f = fb.insert
