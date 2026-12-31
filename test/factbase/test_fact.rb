@@ -32,6 +32,30 @@ class TestFact < Factbase::Test
     assert_empty(f.all_properties, 'a value of unsupported type is stored in the fact')
   end
 
+  def test_reads_single_values_as_whole_properties_from_json_rows
+    fb = Factbase.new(JSON.parse('[{"where":"github","hours":42,"closed":false}]'))
+    row = fb.query('(eq hours 42)').first
+    assert_equal(42, fb.query('(sum hours)').one)
+    assert_equal(42, row.hours)
+    assert_equal('github', row.where)
+    assert_predicate(row['where'].first, :frozen?)
+    refute(row.closed)
+  end
+
+  def test_appends_to_individual_values_without_changing_the_original_text
+    source = +'github'
+    fb = Factbase.new([{ 'where' => source, 'hours' => 42, 'closed' => false }])
+    row = fb.query('(always)').first
+    row.where = 'gitlab'
+    row.hours = 8
+    row.closed = true
+    saved = fb.query('(always)').first
+    assert_equal('github', source)
+    assert_equal(%w[github gitlab], saved['where'])
+    assert_equal([42, 8], saved['hours'])
+    assert_equal([false, true], saved['closed'])
+  end
+
   def test_injects_data_correctly
     map = {}
     f = Factbase::Fact.new(map)
