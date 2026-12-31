@@ -92,7 +92,7 @@ class Factbase::ToXML
 
   def to_str(val)
     if val.is_a?(Time)
-      val.getutc.iso8601(9)
+      Factbase::Flatten.timestamp(val)
     else
       val.to_s
     end
