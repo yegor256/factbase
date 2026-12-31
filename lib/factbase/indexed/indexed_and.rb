@@ -4,9 +4,12 @@
 # SPDX-License-Identifier: MIT
 
 require_relative '../../factbase'
+require_relative 'indexed_positions'
 
 # Indexed term 'and'.
 class Factbase::IndexedAnd
+  include Factbase::IndexedPositions
+
   def initialize(term, idx)
     @term = term
     @idx = idx
@@ -14,29 +17,20 @@ class Factbase::IndexedAnd
 
   def predict(maps, fb, params)
     return if @idx.nil?
-    key = [maps.object_id, @term.operands.first, @term.op]
     r = nil
     if @term.operands.all? { |o| o.op == :eq } && @term.operands.size > 1 \
       && @term.operands.all? { |o| o.operands.first.is_a?(Symbol) && _scalar?(o.operands[1]) }
       props = @term.operands.map { |o| o.operands.first }.sort!
-      key = [maps.object_id, props, :multi_and_eq]
-      entry = @idx[key]
+      key = [maps.object_id, props, :multi_and_eq_positions]
       maps_array = maps.to_a
-      if entry.nil? || entry[:indexed_count] > maps_array.size
-        entry = { index: {}, indexed_count: 0, pos: {}.compare_by_identity }
-        @idx[key] = entry
-      end
-      if entry[:indexed_count] < maps_array.size
-        maps_array[entry[:indexed_count]..].each_with_index do |m, i|
-          entry[:pos][m] = entry[:indexed_count] + i
-          _all_tuples(m, props).each do |t|
-            key = t.map { |value| normalize(value) }
-            entry[:index][key] ||= []
-            entry[:index][key] << m
+      buckets =
+        positions(key, maps_array) do |map, index, position|
+          _all_tuples(map, props).each do |tuple|
+            item = tuple.map { |value| normalize(value) }
+            index[item] ||= []
+            index[item] << position
           end
         end
-        entry[:indexed_count] = maps_array.size
-      end
       groups =
         @term.operands.sort_by { |o| o.operands.first }.map do |o|
           if o.operands[1].is_a?(Symbol)
@@ -49,10 +43,11 @@ class Factbase::IndexedAnd
       tuples = Enumerator.product(*groups)
       j =
         tuples.flat_map do |t|
-          entry[:index][t.map { |value| normalize(value) }] || []
+          buckets[t.map { |value| normalize(value) }] || []
         end
-      j.uniq!(&:object_id)
-      j.sort_by! { |m| entry[:pos][m] }
+      j.uniq!
+      j.sort!
+      j.map! { |position| maps_array[position] }
       r = maps.respond_to?(:repack) ? maps.repack(j) : j
     else
       fail = false

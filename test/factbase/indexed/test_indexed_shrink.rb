@@ -34,11 +34,11 @@ class TestIndexedShrink < Factbase::Test
     query = fb.query('(eq x 1)', left)
     query.each.to_a
     fb.query('(eq x 2)', right).each.to_a
-    keep = idx.fetch([right.object_id, 'x', :eq])
-    assert_equal(1, keep.fetch(:count))
+    keep = idx.fetch([right.object_id, 'x', :eq_positions])
+    assert_equal(1, keep.fetch(:prefix).size)
     left[0] = { 'x' => [0] }
     assert_empty(query.each.to_a)
-    assert_same(keep, idx.fetch([right.object_id, 'x', :eq]))
+    assert_same(keep, idx.fetch([right.object_id, 'x', :eq_positions]))
     left << { 'x' => [1] }
     assert_equal([1], query.each.map(&:x))
   end

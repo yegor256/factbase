@@ -4,6 +4,7 @@
 # SPDX-License-Identifier: MIT
 
 require_relative '../../factbase'
+require_relative 'indexed_positions'
 
 # Indexed term 'eq' that uses the hash-based inverted index for fast equality lookups.
 #
@@ -11,6 +12,8 @@ require_relative '../../factbase'
 # Copyright:: Copyright (c) 2024-2026 Yegor Bugayenko
 # License:: MIT
 class Factbase::IndexedEq
+  include Factbase::IndexedPositions
+
   def initialize(term, idx)
     @term = term
     @idx = idx
@@ -21,14 +24,26 @@ class Factbase::IndexedEq
     second_operand = @term.operands[1]
     return unless first_operand.is_a?(Symbol) && _scalar?(second_operand)
     first_operand = first_operand.to_s
-    key = [maps.object_id, first_operand, @term.op]
-    @idx[key] ||= { facts: {}, count: 0, pos: {}.compare_by_identity }
-    entry = @idx[key]
-    _feed(maps.to_a, entry, first_operand)
+    key = [maps.object_id, first_operand, :eq_positions]
+    rows = maps.to_a
+    buckets =
+      positions(key, rows) do |map, index, position|
+        seen = Set.new
+        map[first_operand]&.each do |value|
+          item = normalize(value)
+          next unless seen.add?(item)
+          index[item] ||= []
+          index[item] << position
+        end
+      end
     keys = _resolve(second_operand, params)
     return unless keys.all? { |v| Factbase::TermBase::TYPES.include?(v.class) }
-    matches = keys.flat_map { |k| entry[:facts][normalize(k)] || [] }
-    matches = matches.uniq(&:object_id).sort_by { |m| entry[:pos][m] } if keys.size > 1
+    matches = keys.flat_map { |k| buckets[normalize(k)] || [] }
+    if keys.size > 1
+      matches.uniq!
+      matches.sort!
+    end
+    matches.map! { |position| rows[position] }
     maps.respond_to?(:repack) ? maps.repack(matches) : matches
   end
 
@@ -45,27 +60,6 @@ class Factbase::IndexedEq
   def _scalar?(item)
     return item.to_s.start_with?('$') if item.is_a?(Symbol)
     item.is_a?(String) || item.is_a?(Time) || item.is_a?(Integer) || item.is_a?(Float)
-  end
-
-  def _feed(facts, entry, operand)
-    if entry[:count] > facts.size
-      entry[:facts] = {}
-      entry[:pos] = {}.compare_by_identity
-      entry[:count] = 0
-    end
-    return unless entry[:count] < facts.size
-    from = entry[:count]
-    facts[from..].each_with_index do |m, i|
-      entry[:pos][m] = from + i
-      seen = Set.new
-      m[operand]&.each do |v|
-        key = normalize(v)
-        next unless seen.add?(key)
-        entry[:facts][key] ||= []
-        entry[:facts][key] << m
-      end
-    end
-    entry[:count] = facts.size
   end
 
   def _resolve(operand, params)
