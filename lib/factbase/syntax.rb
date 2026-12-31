@@ -79,6 +79,12 @@ class Factbase::Syntax
     at += 1
     op = tokens[at]
     raise(StandardError, 'No token found') if op == :')'
+    if op == :'(' || !op.is_a?(Symbol)
+      raise(
+        StandardError,
+        "A term name is expected at ##{at}, while #{op == :'(' ? 'an opening bracket' : op.inspect} found"
+      )
+    end
     operands = []
     at += 1
     loop do
@@ -118,7 +124,7 @@ class Factbase::Syntax
       if quotes.include?(c)
         slashes = acc[/\\*\z/].length
         if !opener.nil? && slashes.odd?
-          acc = acc[0..-2]
+          acc = acc[0..-((slashes / 2) + 2)]
         elsif opener.nil?
           opener = c
         elsif opener == c
@@ -166,6 +172,7 @@ class Factbase::Syntax
         end
         f
       elsif t.match?(/^-?[0-9]{4,}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?(Z|[+-][0-9]{2}:[0-5][0-9])$/)
+        raise(ArgumentError, "Hour 24 advances the literal #{t} to the next day") if t.include?('T24:')
         Date.iso8601(t, Date::GREGORIAN)
         Time.iso8601(t).utc
       elsif t == 'true'
