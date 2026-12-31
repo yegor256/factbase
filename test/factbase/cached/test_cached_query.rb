@@ -18,6 +18,43 @@ require_relative '../../test__helper'
 # Copyright:: Copyright (c) 2024-2026 Yegor Bugayenko
 # License:: MIT
 class TestCachedQuery < Factbase::Test
+  def test_changing_a_scalar_does_not_change_queries_sharing_the_expression
+    fb = Factbase::CachedFactbase.new(Factbase.new)
+    query = fb.query('(concat "P-" "100")')
+    query.one.replace('printed')
+    assert(fb.query('(eq (concat "P-" "100") "P-100")').one)
+    assert_equal('P-100', query.one)
+    query = fb.query('(to_time 0)')
+    query.one.localtime('+05:00')
+    assert_predicate(query.one, :utc?)
+  end
+
+  def test_changing_a_value_in_an_uncached_answer_leaves_the_inner_term_intact
+    fb = Factbase::CachedFactbase.new(Factbase.new)
+    query = fb.query('(either (concat "P-" "100") $fallback)')
+    query.one(fb, fallback: 'absent').first.replace('printed')
+    assert_equal('P-100', fb.query('(concat "P-" "100")').one)
+    assert_equal(['P-100'], query.one(fb, fallback: 'missing'))
+  end
+
+  def test_changing_an_array_element_does_not_change_cached_queries
+    fb = Factbase::CachedFactbase.new(Factbase.new)
+    expr = '(either (concat "P-" "100") (concat "Q-" "1"))'
+    query = fb.query(expr)
+    query.one.first.replace('printed')
+    assert_equal(['P-100'], query.one)
+    assert(fb.query("(eq #{expr} \"P-100\")").one)
+  end
+
+  def test_changing_a_time_in_a_list_does_not_change_the_cached_term
+    fb = Factbase::CachedFactbase.new(Factbase.new)
+    expr = '(either (to_time 0) (to_time 1))'
+    query = fb.query(expr)
+    query.one.first.localtime('+05:00')
+    assert_predicate(query.one.first, :utc?)
+    assert_predicate(fb.query("(either #{expr} (to_time 2))").one.first, :utc?)
+  end
+
   def test_each_stops_when_the_caller_breaks
     fb = Factbase::CachedFactbase.new(Factbase.new, {})
     [1, 2, 3, 0, 4].each { |v| fb.insert.foo = v }

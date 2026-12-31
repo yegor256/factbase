@@ -22,6 +22,14 @@ module Factbase::CachedTerm
     return super if fact.nil?
     key = [maps.object_id, to_s]
     @cache[key] = super unless @cache.key?(key)
-    @cache[key]
+    Factbase::CachedTerm.detached(@cache[key])
+  end
+
+  # Return an independent result, including the mutable elements in lists.
+  # @param [Object] value A cached answer
+  # @return [Object] An answer the caller can change
+  def self.detached(value)
+    return value.map { |item| detached(item) } if value.is_a?(Array)
+    value.is_a?(String) || value.is_a?(Time) ? value.dup : value
   end
 end
