@@ -111,6 +111,21 @@ class TestIndexedEq < Factbase::Test
     )
   end
 
+  def test_reports_unsupported_parameters_even_when_the_index_finds_nothing
+    plain = Factbase.new([{ 'num' => [2], 'kind' => [3] }])
+    indexed = Factbase::IndexedFactbase.new(plain)
+    invalid = [[:two], [nil], [2, nil]]
+    ['(eq num $key)', '(and (eq num $key) (eq kind 3))', '(not (eq num $key))'].each do |query|
+      invalid.each do |values|
+        assert_equal(
+          assert_raises(RuntimeError) { plain.query(query).each(plain, key: values).count }.message,
+          assert_raises(RuntimeError) { indexed.query(query).each(indexed, key: values).count }.message,
+          query
+        )
+      end
+    end
+  end
+
   def test_keeps_the_order_of_facts_for_a_multi_valued_parameter
     plain = Factbase.new
     indexed = Factbase::IndexedFactbase.new(Factbase.new)
