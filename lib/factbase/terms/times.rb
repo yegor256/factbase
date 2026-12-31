@@ -3,7 +3,9 @@
 # SPDX-FileCopyrightText: Copyright (c) 2024-2026 Yegor Bugayenko
 # SPDX-License-Identifier: MIT
 
+require_relative 'arithmetic'
 require_relative 'base'
+
 # This class represents a 'times' term within the Factbase.
 # It performs a multiplication operation over the given operands.
 class Factbase::Times < Factbase::TermBase
