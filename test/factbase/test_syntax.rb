@@ -240,6 +240,15 @@ class TestSyntax < Factbase::Test
     end
   end
 
+  def test_rejects_the_hour_that_rolls_a_literal_into_the_next_day
+    %w[Z -05:00].each do |zone|
+      assert_raises(Factbase::Syntax::Broken) { Factbase::Syntax.new("(eq t 2024-02-28T24:00:00#{zone})").to_term }
+    end
+    fb = Factbase.new
+    fb.insert.t = Time.utc(2024, 2, 29, 4, 59, 59)
+    assert_equal(1, fb.query('(eq t 2024-02-28T23:59:59-05:00)').each.count)
+  end
+
   def test_accepts_a_day_the_julian_calendar_skipped
     assert(
       Factbase::Syntax.new('(eq t 1582-10-10T00:00:00Z)').to_term.evaluate(
