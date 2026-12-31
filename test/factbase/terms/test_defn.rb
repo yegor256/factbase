@@ -54,6 +54,36 @@ class TestDefn < Factbase::Test
     assert_equal(1, fb.query("(#{name})").one)
   end
 
+  def test_compares_each_value_of_a_range_returned_by_a_definition
+    fb = Factbase.new
+    fb.insert.id = 2
+    fb.insert.id = 7
+    fb.query("(defn #{@defn_name} 'fact.id..(fact.id + 2)')").each.to_a
+    assert_equal([2], fb.query("(eq (#{@defn_name}) 4)").map(&:id))
+    assert_equal([7], fb.query("(eq 8 (#{@defn_name}))").map(&:id))
+    assert_empty(fb.query("(eq 5 (#{@defn_name}))").to_a)
+  end
+
+  def test_reads_lazy_values_again_for_each_fact_and_each_pass
+    fb = Factbase.new
+    fb.insert.id = 3
+    fb.insert.id = 5
+    fb.query("(defn #{@defn_name} '[fact.id, fact.id + 1].lazy.map { |n| n * 2 }')").each.to_a
+    query = fb.query("(eq (#{@defn_name}) 12)")
+    assert_equal([5], query.map(&:id))
+    fb.insert.id = 6
+    assert_equal([5, 6], query.map(&:id))
+  end
+
+  def test_an_empty_enumerator_is_not_an_operand_with_a_false_value
+    fb = Factbase.new
+    fb.insert.id = 1
+    fb.insert.id = 2
+    fb.query("(defn #{@defn_name} '[fact.id].lazy.select(&:even?).map(&:odd?)')").each.to_a
+    assert_equal([2], fb.query("(eq (#{@defn_name}) false)").map(&:id))
+    assert_empty(fb.query("(eq (#{@defn_name}) true)").to_a)
+  end
+
   def test_defn_simple
     assert(Factbase::Defn.new([:foo, 'self.to_s']).evaluate(fact('foo' => 4), [], Factbase.new))
     assert_equal(
