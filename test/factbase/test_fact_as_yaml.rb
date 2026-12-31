@@ -51,6 +51,10 @@ class TestFactAsYaml < Factbase::Test
     )
   end
 
+  def test_empty_fact_renders_as_mapping
+    assert_equal({}, YAML.safe_load(Factbase::FactAsYaml.new(Factbase.new.insert).to_s))
+  end
+
   def test_simple_rendering
     f = Factbase.new.insert
     f._id = 1
