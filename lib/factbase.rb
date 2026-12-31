@@ -293,6 +293,7 @@ class Factbase
     unless data.is_a?(Array) && data.all?(Hash)
       raise(StandardError, 'The input is not a valid factbase: expected an array of maps')
     end
+    data.map! { |map| map.dup.transform_values! { |values| values.is_a?(Array) ? values.dup : values } }
     @maps.concat(normalize(data)).tap { yield(data.size) if block_given? }
   end
 
