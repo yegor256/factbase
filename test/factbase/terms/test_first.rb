@@ -13,6 +13,20 @@ require_relative '../../test__helper'
 # Copyright:: Copyright (c) 2024-2026 Yegor Bugayenko
 # License:: MIT
 class TestFirst < Factbase::Test
+  def test_reads_a_transaction_page_with_first
+    fb = Factbase.new([{ 'id' => [1] }, { 'id' => [2] }])
+    fb.txn do |tx|
+      page = tx.each.to_a.drop(1)
+      result = Factbase::First.new([:id]).evaluate(fact, page, tx)
+      assert_instance_of(Array, result)
+      assert_equal([2], result)
+      values = tx.query('(first id)', page).one
+      assert_equal(result, values)
+      values.clear
+      assert_equal(result, tx.query('(first id)', page).one)
+    end
+  end
+
   def test_first_several
     maps = [{ 'first' => 1 }, { 'first' => 2 }, { 'first' => 3 }]
     term = Factbase::First.new([:first])

@@ -69,6 +69,10 @@ class Factbase::LazyTaped
       current_map.to_h { |key, value| yield(key, detached(value)) }
     end
 
+    def dup
+      to_h
+    end
+
     def [](key)
       v = current_map[key]
       v = LazyTapedArray.new(v, key, self, @added) if v.is_a?(Array)

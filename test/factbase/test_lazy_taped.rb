@@ -121,6 +121,18 @@ class TestLazyTaped < Factbase::Test
     assert_equal(2, enum.count)
   end
 
+  def test_editing_a_duplicate_does_not_record_a_write
+    fb = Factbase.new([{ 'id' => [1] }])
+    churn =
+      fb.txn do |tx|
+        row = tx.each.first
+        row['id'].dup << 2
+        row.dup['extra'] = [3]
+      end
+    assert_equal({ 'id' => [1] }, fb.each.first)
+    assert_equal([0, 0, 0], [churn.inserted, churn.deleted, churn.added])
+  end
+
   def test_tracks_addition_uniquely
     t = Factbase::LazyTaped.new([{ 'f' => [5] }])
     t.each do |m|

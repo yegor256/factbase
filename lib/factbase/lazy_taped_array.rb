@@ -40,6 +40,10 @@ class Factbase::LazyTaped
       current_array.map { |item| value(item) }
     end
 
+    def dup
+      to_a
+    end
+
     def any?(*pattern)
       return current_array.any? { |item| pattern.first.public_send(:===, value(item)) } unless pattern.empty?
       return current_array.any? unless block_given?
