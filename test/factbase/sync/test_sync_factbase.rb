@@ -23,6 +23,36 @@ class TestSyncFactbase < Factbase::Test
     assert_equal([42], fb.query('(always)').map(&:x))
   end
 
+  def test_clearing_an_import_result_preserves_the_rows
+    fb = Factbase::SyncFactbase.new(Factbase.new)
+    fb.insert.foo = 1
+    source = Factbase.new
+    source.insert.foo = 2
+    result = fb.import(source.export)
+    assert_equal([{ 'foo' => [1] }, { 'foo' => [2] }], result)
+    result.clear
+    assert_equal(2, fb.size)
+    assert_equal([1, 2], fb.query('(always)').map(&:foo))
+  end
+
+  def test_an_import_result_does_not_grow_later
+    fb = Factbase::SyncFactbase.new(Factbase.new)
+    source = Factbase.new
+    source.insert.foo = 1
+    result = fb.import(source.export)
+    assert_equal(1, result.size)
+    fb.insert.foo = 2
+    assert_equal([{ 'foo' => [1] }], result)
+    assert_equal(2, fb.size)
+  end
+
+  def test_keeps_a_non_array_import_result
+    origin = Object.new
+    marker = Object.new
+    origin.define_singleton_method(:import) { |_bytes| marker }
+    assert_same(marker, Factbase::SyncFactbase.new(origin).import(Factbase.new.export))
+  end
+
   def test_queries_and_inserts
     fb = Factbase::SyncFactbase.new(Factbase.new)
     fb.insert.foo = 42
