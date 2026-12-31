@@ -38,7 +38,8 @@ class Factbase::Simplified
   private
 
   def kept?(term)
-    term.is_a?(Factbase::Term) &&
-      (WRITERS.include?(term.op) || STATEFUL.include?(term.op) || term.operands.any? { |operand| kept?(operand) })
+    return false unless term.is_a?(Factbase::TermBase)
+    op = term.is_a?(Factbase::Term) ? term.op : Factbase::Term::TERMS.key(term.class)
+    WRITERS.include?(op) || STATEFUL.include?(op) || term.operands&.any? { |operand| kept?(operand) }
   end
 end
