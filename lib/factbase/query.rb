@@ -94,14 +94,16 @@ class Factbase::Query
   def delete!(fb = @fb)
     @term.forget
     deleted = 0
-    maybe = (@term.predict(@maps, fb, Factbase::Tee.new({}, {})) || @maps).to_a.dup
+    slots = positions
+    maybe = (@term.predict(slots || @maps, fb, Factbase::Tee.new({}, {})) || @maps).to_a.dup
     before = @maps.to_a.dup
     @maps.delete_if do |m|
+      current = slots ? slots.shift : m
       original = @maps.source_of(m) if @maps.respond_to?(:source_of)
       pos =
         maybe.index do |candidate|
           source = candidate.instance_variable_get(:@factbase_source_map)
-          source.nil? ? candidate.eql?(m) : source.equal?(m) || source.equal?(original)
+          source.nil? ? candidate.eql?(m) : source.equal?(current) || source.equal?(original)
         end
       d = !pos.nil? && @term.evaluate(Factbase::Accum.new(Factbase::Fact.new(m), {}, false), before, fb)
       maybe.delete_at(pos) if d
@@ -112,6 +114,25 @@ class Factbase::Query
   end
 
   private
+
+  # Projected rows keep a reference to their source. If the same hash
+  # occupies two positions in the backing array, give its later occurrence
+  # its own identity for prediction only. The backing array stays untouched.
+  # @return [Array<Hash>, nil] Distinct positions, if needed
+  def positions
+    return unless @maps.instance_of?(Array) && @term.is_a?(Factbase::Term)
+    return unless %i[head sorted inverted].include?(@term.op)
+    seen = {}.compare_by_identity
+    slots = nil
+    @maps.each_with_index do |map, index|
+      if seen.key?(map)
+        slots ||= @maps.dup
+        slots[index] = map.dup
+      end
+      seen[map] = true
+    end
+    slots
+  end
 
   # Make sure that the factbase is not a +Hash+ of query parameters.
   # @param [Factbase] fb The factbase
