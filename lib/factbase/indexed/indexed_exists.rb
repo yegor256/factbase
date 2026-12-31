@@ -4,6 +4,7 @@
 # SPDX-License-Identifier: MIT
 
 require_relative '../../factbase'
+require_relative 'keyed'
 
 # Indexed term 'exists'.
 # The @idx[key] structure:
@@ -12,6 +13,8 @@ require_relative '../../factbase'
 #   facts: Array (facts found),
 # }
 class Factbase::IndexedExists
+  include Factbase::Keyed
+
   def initialize(term, idx)
     @term = term
     @idx = idx
@@ -22,7 +25,7 @@ class Factbase::IndexedExists
     return unless operand.is_a?(Symbol)
     operand = operand.to_s
     return if operand.start_with?('$')
-    key = [maps.object_id, operand, @term.op]
+    key = [the_key(maps), operand, @term.op]
     @idx[key] = { facts: [], count: 0 } if @idx[key].nil?
     entry = @idx[key]
     _feed(maps.to_a, entry, operand)
