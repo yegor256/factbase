@@ -19,11 +19,13 @@ class Factbase::IndexedQuery
   # @param [Hash] idx The index
   # @param [Factbase] fb The factbase
   # @param [Set] fresh The set of IDs of newly inserted facts
-  def initialize(origin, idx, fb, fresh)
+  # @param [Scope, nil] scope Guard for an explicit mutable array of maps
+  def initialize(origin, idx, fb, fresh, scope = nil)
     @origin = origin
     @idx = idx
     @fb = fb
     @fresh = fresh
+    @scope = scope
   end
 
   # Print it as a string.
@@ -47,10 +49,11 @@ class Factbase::IndexedQuery
   #  has to be found before this can change.
   def each(fb = @fb, params = {})
     return to_enum(__method__, fb, params) unless block_given?
+    @scope&.refresh
     n = 0
     found =
       begin
-        @origin.each(fb, params).to_a
+        nesting { @origin.each(fb, params).to_a }
       ensure
         @fresh.clear
       end
@@ -66,7 +69,8 @@ class Factbase::IndexedQuery
   # @param [Hash] params Optional params accessible in the query via the "$" symbol
   # @return [String|Integer|Float|Time|Array|NilClass] The value evaluated
   def one(fb = @fb, params = {})
-    @origin.one(fb, params).tap { @fresh.clear }
+    @scope&.refresh
+    nesting { @origin.one(fb, params) }.tap { @fresh.clear }
   end
 
   # Delete all facts that match the query.
@@ -79,12 +83,45 @@ class Factbase::IndexedQuery
   # @return [Integer] Total number of facts deleted
   def delete!(fb = @fb)
     cleared = false
-    @origin.delete!(fb).tap do |count|
+    @scope&.refresh
+    nesting { @origin.delete!(fb) }.tap do |count|
       @idx.clear if count.positive?
       cleared = true
     end
   ensure
     @idx.clear unless cleared
     @fresh.clear
+  end
+
+  # Detect replacement and reordering in caller-owned arrays of maps.
+  class Scope
+    def initialize(maps, idx)
+      @maps = maps
+      @idx = idx
+      @before = nil
+    end
+
+    def refresh
+      if current?
+        @before.concat(@maps.drop(@before.size)) if @before.size < @maps.size
+      else
+        @idx.delete_if { |key, _| key.is_a?(Array) && key.first == @maps.object_id }
+        @before = @maps.dup
+      end
+    end
+
+    private
+
+    def current?
+      @before && @before.size <= @maps.size &&
+        @before.each_index.all? { |i| @before[i].equal?(@maps[i]) }
+    end
+  end
+
+  private
+
+  def nesting(&)
+    return yield unless @fb.respond_to?(:nest)
+    @fb.nest(@origin, &)
   end
 end

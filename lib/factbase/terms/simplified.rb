@@ -24,16 +24,14 @@ class Factbase::Simplified
   # since each copy of such a term remembers its own facts. A writer may
   # also change the result of a predicate that preceded it.
   def unique
-    strs = []
+    seen = Set.new
     ops = []
     @operands.each do |o|
       o = o.simplify if o.is_a?(Factbase::Term)
       if kept?(o)
-        strs.clear
-      else
-        s = o.to_s
-        next if strs.include?(s)
-        strs << s
+        seen.clear
+      elsif !seen.add?([o.class, o.to_s])
+        next
       end
       ops << o
     end
