@@ -27,7 +27,9 @@ class Factbase::Traced < Factbase::TermBase
     t = @operands[0]
     raise(ArgumentError, "A term is expected, but '#{t}' provided") unless t.is_a?(Factbase::Term) || t.is_a?(Factbase::TermBase)
     r = t.evaluate(fact, maps, fb)
-    puts("#{self} -> #{r}") # rubocop:disable Lint/Debugger
+    text = r.to_s
+    text = text.encode(Encoding::UTF_8, invalid: :replace, undef: :replace) unless text.encoding.ascii_compatible?
+    puts("#{self} -> #{text}") # rubocop:disable Lint/Debugger
     r
   end
 end
