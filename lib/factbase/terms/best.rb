@@ -33,6 +33,6 @@ class Factbase::Best
         end
       end
     end
-    best
+    best.dup
   end
 end

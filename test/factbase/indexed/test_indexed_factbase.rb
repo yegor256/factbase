@@ -15,6 +15,25 @@ require_relative '../../test__helper'
 # Copyright:: Copyright (c) 2024-2026 Yegor Bugayenko
 # License:: MIT
 class TestIndexedFactbase < Factbase::Test
+  def test_retains_handles_across_rollback
+    ['(eq id 1)', '(exists id)', '(and (gt id 0) (eq id 1))'].each do |term|
+      origin = Factbase.new
+      origin.insert.id = 1
+      fb = Factbase::IndexedFactbase.new(origin)
+      retained = nil
+      fb.txn do |tx|
+        retained = tx.query(term).first
+        retained.label = 'pending'
+        assert_equal('pending', retained.label)
+        throw(:rollback)
+      end
+      refute_includes(retained.all_properties, 'label', term)
+      assert_nil(retained['label'], term)
+      retained.label = 'approved'
+      assert_equal(['approved'], origin.query('(always)').first['label'], term)
+    end
+  end
+
   def test_queries_after_update
     origin = Factbase.new
     fb = Factbase::IndexedFactbase.new(origin)
@@ -212,6 +231,17 @@ class TestIndexedFactbase < Factbase::Test
     refute_empty(idx, 'Index should be populated after abstract query (with variable)')
     fb.query('(eq foo $val)').each(fb, { val: 42 }) { |f| f.bar = 13 }
     assert_empty(idx, 'Index should be cleared after modifying existing fact via abstract query')
+  end
+
+  def test_decodes_a_plain_export_once
+    fb = Factbase::IndexedFactbase.new(Factbase.new)
+    fb.insert.code = 1
+    assert_equal([1], fb.query('(eq code 1)').each.map(&:code))
+    loads = 0
+    probe = TracePoint.new(:c_call, :call) { |t| loads += 1 if t.method_id == :load && t.self == Marshal }
+    probe.enable { fb.import(Marshal.dump([{ code: [2] }])) }
+    assert_equal(1, loads)
+    assert_equal([2], fb.query('(eq code 2)').each.map(&:code))
   end
 
   def test_import_backward_compatibility

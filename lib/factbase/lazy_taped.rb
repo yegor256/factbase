@@ -111,6 +111,12 @@ class Factbase::LazyTaped
     (copied? ? @staged : (@origin + @staged)).to_a
   end
 
+  # Keep a predicted result connected to this transaction after it ends.
+  def handle(view)
+    return view unless view.is_a?(Factbase::Taped::TapedHash)
+    _tape(view._source)
+  end
+
   def repack(other)
     ensure_copied!
     Factbase::Taped.new(other.map { |o| @copies[o] || o }, inserted: @inserted, deleted: @deleted, added: @added)

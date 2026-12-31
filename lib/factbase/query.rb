@@ -38,6 +38,11 @@ class Factbase::Query
     @term.to_s
   end
 
+  # Whether a nested term is querying the same collection as its outer query.
+  def covers?(maps)
+    @maps.equal?(maps)
+  end
+
   # Iterate facts one by one.
   # @param [Factbase] fb The factbase
   # @param [Hash] params Optional params accessible in the query via the "$" symbol
@@ -54,7 +59,7 @@ class Factbase::Query
     transaction = @maps if @maps.respond_to?(:finished?)
     maybe.each do |m|
       extras = {}
-      f = Factbase::Fact.new(m)
+      f = Factbase::Fact.new(transaction ? transaction.handle(m) : m)
       f = Factbase::Tee.new(f, params)
       r = @term.evaluate(Factbase::Accum.new(f, extras, false), @maps, fb)
       unless r.is_a?(TrueClass) || r.is_a?(FalseClass)
