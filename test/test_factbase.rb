@@ -229,6 +229,34 @@ class TestFactbase < Factbase::Test
     end
   end
 
+  def test_normalizes_symbol_keys_written_through_transaction_maps
+    fb = Factbase.new
+    fb.insert.id = 1
+    fb.txn do |tx|
+      tx.each.first.merge!(hours: [8], region: ['east'])
+      tx.insert.id = 2
+      tx.each.to_a.last[:hours] = [3]
+      throw(:commit)
+    end
+    assert_equal(11, fb.query('(sum hours)').one)
+    assert_equal([1], fb.query('(eq hours 8)').map(&:id))
+    copy = Factbase.new
+    copy.import(fb.export)
+    assert_equal(fb.each.to_a, copy.each.to_a)
+  end
+
+  def test_rejects_a_duplicate_symbol_key_before_replaying_a_transaction
+    fb = Factbase.new
+    fb.insert.id = 1
+    assert_raises(ArgumentError) do
+      fb.txn do |tx|
+        tx.insert.id = 2
+        tx.each.first[:id] = [3]
+      end
+    end
+    assert_equal([{ 'id' => [1] }], fb.each.to_a)
+  end
+
   def test_run_txn_via_query
     fb = Factbase.new
     fb.insert.foo = 1
