@@ -43,4 +43,35 @@ class TestIndexedRangeParams < Factbase::Test
       )
     end
   end
+
+  def test_keeps_the_comparable_limit_when_the_parameter_has_no_minimum_or_maximum
+    plain = Factbase.new
+    indexed = Factbase::IndexedFactbase.new(Factbase.new)
+    values = [8, 3, 5, 7]
+    [plain, indexed].each { |fb| values.each { |value| fb.insert.score = value } }
+    bounds = [[5, 'unknown'], ['unknown', 5]]
+    expected = { gt: [8, 7], gte: [8, 5, 7], lt: [3], lte: [3, 5] }
+    expected.each do |op, scores|
+      query = "(#{op} score $limits)"
+      bounds.each do |limits|
+        params = { 'limits' => limits }
+        assert_equal(scores, plain.query(query).each(plain, params).map(&:score), query)
+        assert_equal(scores, indexed.query(query).each(indexed, params).map(&:score), query)
+      end
+    end
+  end
+
+  def test_reuses_a_range_query_after_mixed_limits
+    fb = Factbase::IndexedFactbase.new(Factbase.new)
+    [6, 2, 4].each { |value| fb.insert.score = value }
+    lower = fb.query('(gte score $limits)')
+    upper = fb.query('(lte score $limits)')
+    mixed = { 'limits' => ['unknown', 4] }
+    assert_equal([6], lower.each(fb, { 'limits' => [6] }).map(&:score))
+    assert_equal([2], upper.each(fb, { 'limits' => [2] }).map(&:score))
+    assert_equal([6, 4], lower.each(fb, mixed).map(&:score))
+    assert_equal([2, 4], upper.each(fb, mixed).map(&:score))
+    assert_equal([6, 2, 4], upper.each(fb, { 'limits' => [6] }).map(&:score))
+    assert_equal([6, 2, 4], lower.each(fb, { 'limits' => [2] }).map(&:score))
+  end
 end
