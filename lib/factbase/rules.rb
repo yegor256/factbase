@@ -80,7 +80,7 @@ class Factbase::Rules
         everything = churn.deleted.positive? || churn.inserted.positive?
         fbt.query('(always)').each do |f|
           next unless later.include?(f) || everything
-          @check.it(f, fbt)
+          @check.it(Factbase::Accum.new(f, {}, false), fbt)
         end
       end
     end
