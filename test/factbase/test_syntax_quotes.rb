@@ -83,4 +83,18 @@ class TestSyntaxQuotes < Factbase::Test
       assert_equal([value], fb.query(query).each.map(&:path), query)
     end
   end
+
+  def test_reads_a_multibyte_character_that_ends_in_a_backslash_byte
+    { 'Shift_JIS' => 'ソ', 'Big5' => '許' }.each do |enc, c|
+      assert_equal(0x5c, c.encode(enc).getbyte(-1), "#{c} does not end in 0x5C in #{enc}")
+      {
+        "(eq x \"#{c}\")" => c,
+        "(eq x '#{c}')" => c,
+        "(eq x '#{c}\\\\')" => "#{c}\\",
+        "(eq x '#{c}\\'')" => "#{c}'"
+      }.each do |q, v|
+        assert_equal(v.encode(enc), Factbase::Syntax.new(q.encode(enc)).to_term.operands[1], "#{q} in #{enc}")
+      end
+    end
+  end
 end
