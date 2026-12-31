@@ -129,8 +129,8 @@ class Factbase::Tallied
       end
     end
 
-    def delete!(fb = @fb)
-      c = @query.delete!(fb)
+    def delete!(fb = @fb, **)
+      c = @query.delete!(fb, **)
       @churn.append(0, c, 0)
       c
     end

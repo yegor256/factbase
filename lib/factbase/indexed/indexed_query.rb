@@ -81,10 +81,10 @@ class Factbase::IndexedQuery
   #
   # @param [Factbase] fb The factbase
   # @return [Integer] Total number of facts deleted
-  def delete!(fb = @fb)
+  def delete!(fb = @fb, **)
     cleared = false
     @scope&.refresh
-    nesting { @origin.delete!(fb) }.tap do |count|
+    nesting { @origin.delete!(fb, **) }.tap do |count|
       @idx.clear if count.positive?
       cleared = true
     end
