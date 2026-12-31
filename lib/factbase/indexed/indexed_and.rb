@@ -4,9 +4,12 @@
 # SPDX-License-Identifier: MIT
 
 require_relative '../../factbase'
+require_relative 'candidates'
 
 # Indexed term 'and'.
 class Factbase::IndexedAnd
+  include Factbase::Candidates
+
   def initialize(term, idx)
     @term = term
     @idx = idx
@@ -66,7 +69,7 @@ class Factbase::IndexedAnd
         if r.nil?
           r = n
         elsif n.size < r.size * 8
-          small, large = n.size < r.size ? [n.to_a, r.to_a] : [r.to_a, n.to_a]
+          small, large = n.size < r.size ? [candidates(n), candidates(r)] : [candidates(r), candidates(n)]
           ids = Set.new(small.map(&:object_id))
           r = large.select { |f| ids.include?(f.object_id) }
           r = maps.repack(r) if maps.respond_to?(:repack)
