@@ -174,7 +174,7 @@ class Factbase::Syntax
       elsif t.match?(/^-?[0-9]{4,}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$/)
         raise(ArgumentError, "Hour 24 advances the literal #{t} to the next day") if t.include?('T24:')
         Date.iso8601(t, Date::GREGORIAN)
-        Time.iso8601(t).utc
+        Time.iso8601(t).utc.freeze
       elsif t == 'true'
         true
       elsif t == 'false'
