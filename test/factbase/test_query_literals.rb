@@ -25,6 +25,12 @@ class TestQueryLiterals < Factbase::Test
     assert_equal('original', query.one)
   end
 
+  def test_time_literals_cannot_change_later_evaluations
+    query = Factbase.new.query('(at 0 2025-01-01T00:00:00Z)')
+    assert_raises(FrozenError) { query.one.localtime('+09:00') }
+    assert_equal(0, query.one.utc_offset)
+  end
+
   def test_nested_literals_cannot_change_later_evaluations
     query = Factbase.new.query("(at 0 (at 0 'original'))")
     assert_raises(FrozenError) { query.one.replace('changed') }
