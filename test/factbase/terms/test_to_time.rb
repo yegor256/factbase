@@ -107,6 +107,36 @@ class TestToTime < Factbase::Test
     assert_equal(29, Factbase::ToTime.new(['2024-02-29T00:00:00Z']).evaluate(fact, [], Factbase.new).day)
   end
 
+  def test_accepts_proleptic_gregorian_dates_during_julian_transition
+    %w[
+      1582-10-04T00:00:00Z
+      1582-10-05T00:00:00Z
+      1582-10-10T00:00:00Z
+      1582-10-14T23:59:59Z
+      1582-10-15T00:00:00Z
+      1600-02-29T00:00:00Z
+    ].each do |value|
+      fb = Factbase.new
+      fb.insert.t = Time.iso8601(value).utc
+      assert_equal(Time.iso8601(value).utc, fb.query("(to_time '#{value}')").one, value)
+      assert_equal(1, fb.query("(eq t (to_time '#{value}'))").count, value)
+      assert_equal(1, fb.query("(eq t #{value})").count, value)
+    end
+  end
+
+  def test_rejects_julian_leap_days_invalid_in_gregorian_calendar
+    %w[1500-02-29T00:00:00Z 1700-02-29T00:00:00Z 1500-02-29].each do |value|
+      error = assert_raises(RuntimeError, value) { Factbase.new.query("(to_time '#{value}')").one }
+      assert_includes(error.message, "Cannot parse '#{value}' as Time in (to_time ...):")
+      assert_includes(error.message, 'there is no such date')
+      direct = assert_raises(RuntimeError, value) { Factbase::ToTime.new([value]).evaluate(fact, [], Factbase.new) }
+      assert_includes(direct.message, "Cannot parse '#{value}' as Time in (to_time ...):")
+      assert_includes(direct.message, 'there is no such date')
+    end
+    assert_equal(Time.utc(1500, 2, 28), Factbase.new.query("(to_time '1500-02-28T00:00:00Z')").one)
+    assert_equal(Time.utc(1500, 3, 1), Factbase.new.query("(to_time '1500-03-01T00:00:00Z')").one)
+  end
+
   def test_returns_nil_for_empty_operand_array
     assert_nil(Factbase::ToTime.new([[]]).evaluate(fact, [], Factbase.new))
   end
